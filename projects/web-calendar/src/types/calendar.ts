@@ -82,6 +82,7 @@ export interface CalendarEvent {
   endAt: string;   // ISO string
   allDay: boolean;
   rrule: string | null; // RFC 5545 RRULE string
+  exdates?: string[];   // 'yyyy-MM-dd' local date keys excluded from rrule
   createdBy: string;
   createdByName: string;
   createdAt: number;
@@ -104,6 +105,27 @@ export interface EventComment {
   authorId: string;
   authorName: string;
   body: string;
+  createdAt: number;
+}
+
+export type ActivityType =
+  | 'event_created'
+  | 'event_updated'
+  | 'event_deleted'
+  | 'comment_added'
+  | 'memo_created'
+  | 'memo_toggled';
+
+export interface ActivityItem {
+  id: string;
+  calendarId: string;
+  type: ActivityType;
+  actorUid: string;
+  actorName: string;
+  targetId?: string;
+  targetTitle: string;
+  targetDate?: string; // 'yyyy-MM-dd' for jumping directly to event date
+  detail?: string;
   createdAt: number;
 }
 

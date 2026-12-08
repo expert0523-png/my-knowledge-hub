@@ -31,7 +31,7 @@ interface EventDetailDrawerProps {
   label: CalendarLabel | undefined;
   onClose: () => void;
   onEdit: () => void;
-  onDelete: () => Promise<void>;
+  onDelete: (scope: 'single' | 'all') => Promise<void>;
 }
 
 export function EventDetailDrawer({
@@ -47,6 +47,7 @@ export function EventDetailDrawer({
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmRecurringDelete, setConfirmRecurringDelete] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,7 +65,14 @@ export function EventDetailDrawer({
     if (!draft.trim() || sending) return;
     setSending(true);
     try {
-      await addEventComment(user, event.calendarId, event.id, draft);
+      await addEventComment(
+        user,
+        event.calendarId,
+        event.id,
+        draft,
+        event.title,
+        format(instance.start, 'yyyy-MM-dd')
+      );
       setDraft('');
     } finally {
       setSending(false);
@@ -72,13 +80,28 @@ export function EventDetailDrawer({
   };
 
   const handleDelete = async () => {
+    if (instance.isRecurring) {
+      setConfirmRecurringDelete(true);
+      return;
+    }
     if (!window.confirm(`確定要刪除行程「${event.title}」嗎？`)) return;
     setDeleting(true);
     try {
-      await onDelete();
+      await onDelete('all');
       onClose();
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleRecurringDelete = async (scope: 'single' | 'all') => {
+    setDeleting(true);
+    try {
+      await onDelete(scope);
+      onClose();
+    } finally {
+      setDeleting(false);
+      setConfirmRecurringDelete(false);
     }
   };
 
@@ -131,6 +154,41 @@ export function EventDetailDrawer({
             </button>
           </div>
         </div>
+
+        {/* Inline recurring delete confirmation */}
+        {confirmRecurringDelete && (
+          <div className="px-5 py-3 bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-800/70 space-y-2 shrink-0">
+            <p className="text-xs font-semibold text-rose-800 dark:text-rose-200">
+              這是一筆重複行程，要刪除哪個範圍？
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => handleRecurringDelete('single')}
+                className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                僅刪除此筆 ({format(instance.start, 'M/d')})
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => handleRecurringDelete('all')}
+                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                刪除全部重複
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmRecurringDelete(false)}
+                className="px-3 py-1.5 rounded-xl text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer"
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Event metadata */}
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 space-y-2.5 text-sm text-slate-700 dark:text-slate-200 shrink-0">

@@ -54,6 +54,10 @@ service cloud.firestore {
         allow read, write: if isCalendarMember(calendarId);
       }
 
+      match /activities/{activityId} {
+        allow read, create: if isCalendarMember(calendarId);
+      }
+
       match /events/{eventId} {
         allow read, write: if isCalendarMember(calendarId);
 

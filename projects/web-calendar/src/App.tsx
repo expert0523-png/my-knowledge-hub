@@ -16,6 +16,7 @@ import {
 } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import {
+  Bell,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -29,6 +30,7 @@ import {
   StickyNote,
   Sun,
 } from 'lucide-react';
+import { ActivityDrawer } from './components/ActivityDrawer';
 import { AuthScreen } from './components/AuthScreen';
 import { CalendarViews } from './components/CalendarViews';
 import { EventDetailDrawer } from './components/EventDetailDrawer';
@@ -46,6 +48,7 @@ import {
   syncDgpaYear,
 } from './lib/taiwanCalendar';
 import {
+  addEventExdate,
   createCalendar,
   createLabel,
   createMemo,
@@ -54,10 +57,12 @@ import {
   deleteLabel,
   deleteMemo,
   joinCalendarByInviteCode,
+  logActivity,
   logoutUser,
   regenerateInviteCode,
   removeCalendarMember,
   saveEvent,
+  subscribeActivities,
   subscribeAuth,
   subscribeCalendars,
   subscribeEvents,
@@ -68,6 +73,7 @@ import {
   updateLabel,
 } from './lib/storage';
 import type {
+  ActivityItem,
   AppTheme,
   CalendarEvent,
   CalendarLabel,
@@ -87,6 +93,7 @@ export function App() {
   const [visibleCalendarIds, setVisibleCalendarIds] = useState<Set<string>>(new Set());
   const [labelsByCal, setLabelsByCal] = useState<Record<string, CalendarLabel[]>>({});
   const [eventsByCal, setEventsByCal] = useState<Record<string, CalendarEvent[]>>({});
+  const [activitiesByCal, setActivitiesByCal] = useState<Record<string, ActivityItem[]>>({});
   const [hiddenLabelIds, setHiddenLabelIds] = useState<Set<string>>(new Set());
   const [memos, setMemos] = useState<CalendarMemo[]>([]);
 
@@ -122,9 +129,18 @@ export function App() {
     format(new Date(), 'yyyy-MM-dd')
   );
   const [keepOpen, setKeepOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [lastSeenActivityAt, setLastSeenActivityAt] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('treecal_last_seen_activity') || '0');
+    if (saved > 0) return saved;
+    const now = Date.now();
+    localStorage.setItem('treecal_last_seen_activity', String(now));
+    return now;
+  });
   const [modalOpen, setModalOpen] = useState(false);
   const [modalInitialDate, setModalInitialDate] = useState<Date>(() => new Date());
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  const [editingOccurrenceStart, setEditingOccurrenceStart] = useState<Date | null>(null);
   const [modalPrefill, setModalPrefill] = useState<{ title: string; description: string }>({
     title: '',
     description: '',
@@ -273,6 +289,7 @@ export function App() {
     if (!user || calendars.length === 0) {
       setLabelsByCal({});
       setEventsByCal({});
+      setActivitiesByCal({});
       return;
     }
     const unsubs: Array<() => void> = [];
@@ -285,6 +302,11 @@ export function App() {
       unsubs.push(
         subscribeEvents(user, cal.id, (calEvents) => {
           setEventsByCal((prev) => ({ ...prev, [cal.id]: calEvents }));
+        })
+      );
+      unsubs.push(
+        subscribeActivities(user, cal.id, (calActs) => {
+          setActivitiesByCal((prev) => ({ ...prev, [cal.id]: calActs }));
         })
       );
     }
@@ -359,6 +381,8 @@ export function App() {
         setSearchOpen(false);
       } else if (activeInstance) {
         setActiveInstance(null);
+      } else if (activityOpen) {
+        setActivityOpen(false);
       } else if (keepOpen) {
         setKeepOpen(false);
       } else if (mobileMenuOpen) {
@@ -367,7 +391,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalOpen, datePickerOpen, settingsOpen, searchOpen, activeInstance, keepOpen, mobileMenuOpen]);
+  }, [modalOpen, datePickerOpen, settingsOpen, searchOpen, activeInstance, activityOpen, keepOpen, mobileMenuOpen]);
 
   const activeCalendar = useMemo(
     () => calendars.find((c) => c.id === activeCalendarId) ?? null,
@@ -408,6 +432,27 @@ export function App() {
     [memos]
   );
 
+  const allActivities = useMemo(() => {
+    const merged: ActivityItem[] = [];
+    for (const calId of visibleCalendarIds) {
+      const list = activitiesByCal[calId];
+      if (list) merged.push(...list);
+    }
+    return merged.sort((a, b) => b.createdAt - a.createdAt).slice(0, 80);
+  }, [activitiesByCal, visibleCalendarIds]);
+
+  const unreadActivityCount = useMemo(
+    () => allActivities.filter((a) => a.createdAt > lastSeenActivityAt).length,
+    [allActivities, lastSeenActivityAt]
+  );
+
+  const openActivityDrawer = () => {
+    setActivityOpen(true);
+    const now = Date.now();
+    setLastSeenActivityAt(now);
+    localStorage.setItem('treecal_last_seen_activity', String(now));
+  };
+
   if (!authReady) {
     return (
       <div className="h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-sm text-slate-400">
@@ -438,6 +483,7 @@ export function App() {
 
   const openCreateModal = (date: Date, prefill = { title: '', description: '' }) => {
     setEditingEvent(null);
+    setEditingOccurrenceStart(null);
     setModalPrefill(prefill);
     const d = new Date(date);
     if (d.getHours() === 0 && d.getMinutes() === 0) {
@@ -764,6 +810,19 @@ export function App() {
             <div className="flex md:hidden items-center gap-0.5 shrink-0">
               <button
                 type="button"
+                onClick={openActivityDrawer}
+                title="異動動態牆"
+                className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadActivityCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
+                    {unreadActivityCount > 9 ? '9+' : unreadActivityCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => setKeepOpen(true)}
                 title="備忘／待辦清單 (Keep)"
                 className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
@@ -886,6 +945,21 @@ export function App() {
             <div className="hidden md:flex items-center gap-1 shrink-0">
               <button
                 type="button"
+                onClick={openActivityDrawer}
+                title="異動動態牆"
+                className="relative inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Bell className="w-4 h-4 shrink-0" />
+                <span className="hidden xl:inline">動態</span>
+                {unreadActivityCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadActivityCount > 9 ? '9+' : unreadActivityCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setKeepOpen(true)}
                 title="備忘／待辦清單 (Keep)"
                 className="relative inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
@@ -979,7 +1053,52 @@ export function App() {
                 targetDay,
                 targetHour
               );
-              await saveEvent(
+              const dateLabel = format(targetDay, 'M/d');
+              const timeLabel =
+                typeof targetHour === 'number' && !inst.event.allDay
+                  ? ` ${String(targetHour).padStart(2, '0')}:${String(new Date(updated.startAt).getMinutes()).padStart(2, '0')}`
+                  : '';
+
+              if (!isCopy && inst.isRecurring) {
+                // Dragging a recurring instance moves ONLY that occurrence
+                const occKey = format(inst.start, 'yyyy-MM-dd');
+                const durationMs = Math.max(0, inst.end.getTime() - inst.start.getTime());
+                const newStart = new Date(targetDay);
+                if (inst.event.allDay) {
+                  newStart.setHours(0, 0, 0, 0);
+                } else if (typeof targetHour === 'number') {
+                  newStart.setHours(targetHour, inst.start.getMinutes(), 0, 0);
+                } else {
+                  newStart.setHours(inst.start.getHours(), inst.start.getMinutes(), 0, 0);
+                }
+                const newEnd = new Date(newStart.getTime() + durationMs);
+
+                await Promise.all([
+                  addEventExdate(user, targetCalId, inst.event.id, occKey),
+                  saveEvent(user, targetCalId, {
+                    title: inst.event.title,
+                    labelId: inst.event.labelId,
+                    description: inst.event.description,
+                    location: inst.event.location,
+                    allDay: inst.event.allDay,
+                    startAt: newStart.toISOString(),
+                    endAt: newEnd.toISOString(),
+                    rrule: null,
+                  }),
+                ]);
+                void logActivity(user, targetCalId, {
+                  type: 'event_updated',
+                  targetId: inst.event.id,
+                  targetTitle: inst.event.title,
+                  targetDate: format(targetDay, 'yyyy-MM-dd'),
+                  detail: `單次改期至 ${dateLabel}${timeLabel}`,
+                });
+                setSelectedDate(targetDay);
+                showToast(`已僅將此次「${inst.event.title}」移至 ${dateLabel}${timeLabel}`);
+                return;
+              }
+
+              const savedId = await saveEvent(
                 user,
                 targetCalId,
                 {
@@ -993,12 +1112,14 @@ export function App() {
                 },
                 isCopy ? undefined : inst.event.id
               );
+              void logActivity(user, targetCalId, {
+                type: isCopy ? 'event_created' : 'event_updated',
+                targetId: savedId,
+                targetTitle: inst.event.title,
+                targetDate: format(targetDay, 'yyyy-MM-dd'),
+                detail: isCopy ? `複製至 ${dateLabel}${timeLabel}` : `改期至 ${dateLabel}${timeLabel}`,
+              });
               setSelectedDate(targetDay);
-              const dateLabel = format(targetDay, 'M/d');
-              const timeLabel =
-                typeof targetHour === 'number' && !inst.event.allDay
-                  ? ` ${String(targetHour).padStart(2, '0')}:${String(new Date(updated.startAt).getMinutes()).padStart(2, '0')}`
-                  : '';
               showToast(
                 isCopy
                   ? `已複製「${inst.event.title}」至 ${dateLabel}${timeLabel}`
@@ -1006,8 +1127,24 @@ export function App() {
               );
             }}
             onDeleteInstance={async (inst) => {
-              await deleteEvent(user, inst.event.calendarId, inst.event.id);
-              showToast(`已刪除行程「${inst.event.title}」`);
+              if (inst.isRecurring) {
+                const occKey = format(inst.start, 'yyyy-MM-dd');
+                await addEventExdate(user, inst.event.calendarId, inst.event.id, occKey);
+                void logActivity(user, inst.event.calendarId, {
+                  type: 'event_deleted',
+                  targetTitle: inst.event.title,
+                  detail: `僅刪除 ${format(inst.start, 'M/d')} 單次重複行程`,
+                });
+                showToast(`已僅刪除 ${format(inst.start, 'M/d')} 的「${inst.event.title}」`);
+              } else {
+                await deleteEvent(user, inst.event.calendarId, inst.event.id);
+                void logActivity(user, inst.event.calendarId, {
+                  type: 'event_deleted',
+                  targetTitle: inst.event.title,
+                  detail: format(inst.start, 'M/d'),
+                });
+                showToast(`已刪除行程「${inst.event.title}」`);
+              }
             }}
           />
         </div>
@@ -1030,6 +1167,40 @@ export function App() {
         )}
       </main>
 
+      {/* Activity Feed Drawer */}
+      {activityOpen && (
+        <ActivityDrawer
+          activities={allActivities}
+          calendars={calendars}
+          onClose={() => setActivityOpen(false)}
+          onJumpToActivity={(item) => {
+            if (item.targetDate) {
+              const [y, m, d] = item.targetDate.split('-').map(Number);
+              if (y && m && d) {
+                const target = new Date(y, m - 1, d);
+                setCurrentDate(target);
+                setSelectedDate(target);
+              }
+            }
+            if (item.targetId) {
+              const found = events.find((e) => e.id === item.targetId);
+              if (found) {
+                const start = new Date(found.startAt);
+                const end = new Date(found.endAt);
+                setActiveInstance({
+                  instanceId: `${found.id}_${found.startAt}`,
+                  event: found,
+                  start,
+                  end,
+                  isRecurring: Boolean(found.rrule),
+                });
+              }
+            }
+            setActivityOpen(false);
+          }}
+        />
+      )}
+
       {/* Keep Memos / Todos Drawer */}
       {keepOpen && activeCalendarId && (
         <KeepDrawer
@@ -1037,10 +1208,23 @@ export function App() {
           onClose={() => setKeepOpen(false)}
           onAddMemo={async (title, notes) => {
             await createMemo(user, activeCalendarId, title, notes);
+            void logActivity(user, activeCalendarId, {
+              type: 'memo_created',
+              targetTitle: title.trim(),
+              detail: notes.trim() || undefined,
+            });
             showToast('已加入備忘清單');
           }}
           onToggleMemo={async (memoId, checked) => {
+            const targetMemo = memos.find((m) => m.id === memoId);
             await toggleMemo(user, activeCalendarId, memoId, checked);
+            if (targetMemo) {
+              void logActivity(user, activeCalendarId, {
+                type: 'memo_toggled',
+                targetTitle: targetMemo.title,
+                detail: checked ? '標記為已完成' : '恢復為未完成',
+              });
+            }
           }}
           onDeleteMemo={async (memoId) => {
             await deleteMemo(user, activeCalendarId, memoId);
@@ -1064,13 +1248,37 @@ export function App() {
           onClose={() => setActiveInstance(null)}
           onEdit={() => {
             setEditingEvent(activeInstance.event);
+            setEditingOccurrenceStart(activeInstance.isRecurring ? activeInstance.start : null);
             setModalPrefill({ title: '', description: '' });
-            setModalInitialDate(new Date(activeInstance.event.startAt));
+            setModalInitialDate(activeInstance.start);
             setModalOpen(true);
           }}
-          onDelete={async () => {
-            await deleteEvent(user, activeInstance.event.calendarId, activeInstance.event.id);
-            showToast('已刪除行程');
+          onDelete={async (scope) => {
+            if (scope === 'single' && activeInstance.isRecurring) {
+              const occKey = format(activeInstance.start, 'yyyy-MM-dd');
+              await addEventExdate(
+                user,
+                activeInstance.event.calendarId,
+                activeInstance.event.id,
+                occKey
+              );
+              void logActivity(user, activeInstance.event.calendarId, {
+                type: 'event_deleted',
+                targetTitle: activeInstance.event.title,
+                detail: `僅刪除 ${format(activeInstance.start, 'M/d')} 單次重複行程`,
+              });
+              showToast(`已僅刪除 ${format(activeInstance.start, 'M/d')} 的行程`);
+            } else {
+              await deleteEvent(user, activeInstance.event.calendarId, activeInstance.event.id);
+              void logActivity(user, activeInstance.event.calendarId, {
+                type: 'event_deleted',
+                targetTitle: activeInstance.event.title,
+                detail: activeInstance.isRecurring
+                  ? '刪除全部重複行程'
+                  : format(activeInstance.start, 'M/d'),
+              });
+              showToast('已刪除行程');
+            }
           }}
         />
       )}
@@ -1083,22 +1291,59 @@ export function App() {
           labelsByCal={labelsByCal}
           initialDate={modalInitialDate}
           editingEvent={editingEvent}
+          editingOccurrenceStart={editingOccurrenceStart}
           prefillTitle={modalPrefill.title}
           prefillDescription={modalPrefill.description}
           onClose={() => {
             setModalOpen(false);
             setEditingEvent(null);
+            setEditingOccurrenceStart(null);
           }}
-          onSave={async (targetCalId, data, existingId) => {
-            if (existingId && editingEvent && editingEvent.calendarId !== targetCalId) {
-              // Move event to the newly selected calendar
-              await saveEvent(user, targetCalId, data);
-              await deleteEvent(user, editingEvent.calendarId, existingId);
+          onSave={async (targetCalId, data, existingId, editScope = 'all') => {
+            const startObj = new Date(data.startAt);
+            const dateKey = format(startObj, 'yyyy-MM-dd');
+            const detailStr = data.allDay
+              ? `${format(startObj, 'M/d')} 全天`
+              : format(startObj, 'M/d HH:mm');
+
+            if (existingId && editingEvent && editScope === 'single' && editingOccurrenceStart) {
+              const occKey = format(editingOccurrenceStart, 'yyyy-MM-dd');
+              const [, newId] = await Promise.all([
+                addEventExdate(user, editingEvent.calendarId, existingId, occKey),
+                saveEvent(user, targetCalId, { ...data, rrule: null }),
+              ]);
+              void logActivity(user, targetCalId, {
+                type: 'event_updated',
+                targetId: newId,
+                targetTitle: data.title,
+                targetDate: dateKey,
+                detail: `僅修改單次（${detailStr}）`,
+              });
               setActiveInstance(null);
+              showToast(`已僅修改此次行程（${format(startObj, 'M/d')}）`);
+            } else if (existingId && editingEvent && editingEvent.calendarId !== targetCalId) {
+              // Move event to the newly selected calendar
+              const newId = await saveEvent(user, targetCalId, data);
+              await deleteEvent(user, editingEvent.calendarId, existingId);
               const destName = calendars.find((c) => c.id === targetCalId)?.name ?? '目標日曆';
+              void logActivity(user, targetCalId, {
+                type: 'event_updated',
+                targetId: newId,
+                targetTitle: data.title,
+                targetDate: dateKey,
+                detail: `移至「${destName}」（${detailStr}）`,
+              });
+              setActiveInstance(null);
               showToast(`已將「${data.title}」移至「${destName}」`);
             } else {
-              await saveEvent(user, targetCalId, data, existingId);
+              const savedId = await saveEvent(user, targetCalId, data, existingId);
+              void logActivity(user, targetCalId, {
+                type: existingId ? 'event_updated' : 'event_created',
+                targetId: savedId,
+                targetTitle: data.title,
+                targetDate: dateKey,
+                detail: detailStr,
+              });
               showToast(existingId ? '已更新行程' : '已新增行程');
             }
           }}

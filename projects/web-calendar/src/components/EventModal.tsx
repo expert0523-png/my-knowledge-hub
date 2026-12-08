@@ -15,6 +15,7 @@ interface EventModalProps {
   labelsByCal: Record<string, CalendarLabel[]>;
   initialDate: Date;
   editingEvent: CalendarEvent | null;
+  editingOccurrenceStart?: Date | null;
   prefillTitle?: string;
   prefillDescription?: string;
   onClose: () => void;
@@ -24,7 +25,8 @@ interface EventModalProps {
       CalendarEvent,
       'id' | 'calendarId' | 'createdBy' | 'createdByName' | 'createdAt' | 'updatedAt'
     >,
-    existingId?: string
+    existingId?: string,
+    editScope?: 'single' | 'all'
   ) => Promise<void>;
 }
 
@@ -79,15 +81,33 @@ export function EventModal({
   labelsByCal,
   initialDate,
   editingEvent,
+  editingOccurrenceStart = null,
   prefillTitle = '',
   prefillDescription = '',
   onClose,
   onSave,
 }: EventModalProps) {
-  const defaultStart = editingEvent ? new Date(editingEvent.startAt) : initialDate;
-  const defaultEnd = editingEvent
-    ? new Date(editingEvent.endAt)
-    : new Date(initialDate.getTime() + 60 * 60 * 1000);
+  const isEditingRecurring = Boolean(editingEvent?.rrule && editingOccurrenceStart);
+  const [editScope, setEditScope] = useState<'single' | 'all'>(
+    isEditingRecurring ? 'single' : 'all'
+  );
+
+  const eventDurationMs = editingEvent
+    ? Math.max(0, new Date(editingEvent.endAt).getTime() - new Date(editingEvent.startAt).getTime())
+    : 60 * 60 * 1000;
+
+  const defaultStart =
+    isEditingRecurring && editingOccurrenceStart
+      ? editingOccurrenceStart
+      : editingEvent
+      ? new Date(editingEvent.startAt)
+      : initialDate;
+  const defaultEnd =
+    isEditingRecurring && editingOccurrenceStart
+      ? new Date(editingOccurrenceStart.getTime() + eventDurationMs)
+      : editingEvent
+      ? new Date(editingEvent.endAt)
+      : new Date(initialDate.getTime() + 60 * 60 * 1000);
 
   const parsedRecurrence = parseRecurrencePreset(editingEvent?.rrule ?? null);
 
@@ -181,11 +201,14 @@ export function EventModal({
         end = new Date(start.getTime() + 60 * 60 * 1000);
       }
 
-      const rrule = buildRRuleString(
-        recurrence,
-        start,
-        untilDate ? new Date(`${untilDate}T23:59:59`) : null
-      );
+      const rrule =
+        isEditingRecurring && editScope === 'single'
+          ? null
+          : buildRRuleString(
+              recurrence,
+              start,
+              untilDate ? new Date(`${untilDate}T23:59:59`) : null
+            );
 
       await onSave(
         targetCalendarId,
@@ -199,7 +222,8 @@ export function EventModal({
           location: location.trim(),
           description: description.trim(),
         },
-        editingEvent?.id
+        editingEvent?.id,
+        isEditingRecurring ? editScope : 'all'
       );
       onClose();
     } finally {
@@ -229,6 +253,51 @@ export function EventModal({
         </div>
 
         <form onSubmit={handleSubmit} className="overflow-y-auto p-5 space-y-4">
+          {/* Recurring edit scope picker */}
+          {isEditingRecurring && editingOccurrenceStart && (
+            <div className="rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 p-3 space-y-2">
+              <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                這是一筆重複行程，請選擇修改範圍：
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditScope('single');
+                    const s = editingOccurrenceStart;
+                    const e = new Date(s.getTime() + eventDurationMs);
+                    setStartDate(toDateInput(s));
+                    setEndDate(toDateInput(e));
+                  }}
+                  className={`py-1.5 px-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    editScope === 'single'
+                      ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-amber-200 dark:border-amber-800 hover:bg-amber-50'
+                  }`}
+                >
+                  僅修改這一次 ({format(editingOccurrenceStart, 'M/d')})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditScope('all');
+                    if (editingEvent) {
+                      setStartDate(toDateInput(new Date(editingEvent.startAt)));
+                      setEndDate(toDateInput(new Date(editingEvent.endAt)));
+                    }
+                  }}
+                  className={`py-1.5 px-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    editScope === 'all'
+                      ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-amber-200 dark:border-amber-800 hover:bg-amber-50'
+                  }`}
+                >
+                  修改全部重複行程
+                </button>
+              </div>
+            </div>
+          )}
+
           <div>
             <input
               type="text"
@@ -394,7 +463,12 @@ export function EventModal({
           </div>
 
           {/* Recurrence */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {isEditingRecurring && editScope === 'single' ? (
+            <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 rounded-xl px-3 py-2">
+              此修改僅套用於該日，儲存後會獨立為單次行程，原本其他日期的重複行程不受影響。
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">重複頻率</label>
               <select
@@ -423,7 +497,8 @@ export function EventModal({
                 />
               </div>
             )}
-          </div>
+            </div>
+          )}
 
           {/* Location */}
           <div>

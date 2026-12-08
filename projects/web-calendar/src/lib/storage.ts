@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -23,6 +24,8 @@ import {
 import { auth, db, googleProvider, isFirebaseConfigured } from './firebase';
 import { buildRRuleString } from './recurrence';
 import type {
+  ActivityItem,
+  ActivityType,
   CalendarEvent,
   CalendarLabel,
   CalendarMemo,
@@ -40,6 +43,7 @@ interface DemoState {
   events: CalendarEvent[];
   comments: EventComment[];
   memos?: CalendarMemo[];
+  activities?: ActivityItem[];
 }
 
 const demoListeners = new Set<() => void>();
@@ -818,6 +822,36 @@ export async function deleteEvent(
   saveDemoState(state);
 }
 
+/**
+ * Excludes a single date ('yyyy-MM-dd') from a recurring event's expansion.
+ */
+export async function addEventExdate(
+  user: UserProfile,
+  calendarId: string,
+  eventId: string,
+  dateKey: string
+): Promise<void> {
+  const now = Date.now();
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, 'calendars', calendarId, 'events', eventId), {
+      exdates: arrayUnion(dateKey),
+      updatedAt: now,
+    });
+    return;
+  }
+  const state = loadDemoState(user);
+  state.events = state.events.map((e) => {
+    if (e.id !== eventId) return e;
+    const prev = e.exdates ?? [];
+    return {
+      ...e,
+      exdates: prev.includes(dateKey) ? prev : [...prev, dateKey],
+      updatedAt: now,
+    };
+  });
+  saveDemoState(state);
+}
+
 // ============================================================
 // Event Comments API (TimeTree-style chat under each event)
 // ============================================================
@@ -857,7 +891,9 @@ export async function addEventComment(
   user: UserProfile,
   calendarId: string,
   eventId: string,
-  body: string
+  body: string,
+  eventTitle?: string,
+  eventDateKey?: string
 ): Promise<void> {
   const trimmed = body.trim();
   if (!trimmed) return;
@@ -875,12 +911,26 @@ export async function addEventComment(
       collection(db, 'calendars', calendarId, 'events', eventId, 'comments'),
       payload
     );
+    void logActivity(user, calendarId, {
+      type: 'comment_added',
+      targetId: eventId,
+      targetTitle: eventTitle || '行程留言',
+      targetDate: eventDateKey,
+      detail: trimmed.slice(0, 60),
+    });
     return;
   }
 
   const state = loadDemoState(user);
   state.comments.push({ id: makeId('cmt'), ...payload });
   saveDemoState(state);
+  void logActivity(user, calendarId, {
+    type: 'comment_added',
+    targetId: eventId,
+    targetTitle: eventTitle || '行程留言',
+    targetDate: eventDateKey,
+    detail: trimmed.slice(0, 60),
+  });
 }
 
 export async function deleteEventComment(
@@ -993,4 +1043,89 @@ export async function deleteMemo(
   const state = loadDemoState(user);
   state.memos = (state.memos ?? []).filter((m) => m.id !== memoId);
   saveDemoState(state);
+}
+
+// ============================================================
+// Activity Feed API (TimeTree-style change log)
+// ============================================================
+
+export function subscribeActivities(
+  user: UserProfile,
+  calendarId: string,
+  callback: (activities: ActivityItem[]) => void
+): () => void {
+  if (isFirebaseConfigured && db) {
+    const q = query(
+      collection(db, 'calendars', calendarId, 'activities'),
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    );
+    return onSnapshot(
+      q,
+      (snap) => {
+        callback(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<ActivityItem, 'id'>),
+          }))
+        );
+      },
+      (err) => {
+        console.warn('subscribeActivities error:', err.message);
+      }
+    );
+  }
+
+  const emit = () => {
+    const state = loadDemoState(user);
+    const list = (state.activities ?? [])
+      .filter((a) => a.calendarId === calendarId)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 50);
+    callback(list);
+  };
+  emit();
+  demoListeners.add(emit);
+  return () => {
+    demoListeners.delete(emit);
+  };
+}
+
+export async function logActivity(
+  user: UserProfile,
+  calendarId: string,
+  entry: {
+    type: ActivityType;
+    targetId?: string;
+    targetTitle: string;
+    targetDate?: string;
+    detail?: string;
+  }
+): Promise<void> {
+  const payload: Omit<ActivityItem, 'id'> = {
+    calendarId,
+    type: entry.type,
+    actorUid: user.uid,
+    actorName: user.displayName,
+    targetTitle: entry.targetTitle,
+    createdAt: Date.now(),
+    ...(entry.targetId ? { targetId: entry.targetId } : {}),
+    ...(entry.targetDate ? { targetDate: entry.targetDate } : {}),
+    ...(entry.detail ? { detail: entry.detail } : {}),
+  };
+
+  try {
+    if (isFirebaseConfigured && db) {
+      await addDoc(collection(db, 'calendars', calendarId, 'activities'), payload);
+      return;
+    }
+    const state = loadDemoState(user);
+    state.activities = [
+      { id: makeId('act'), ...payload },
+      ...(state.activities ?? []),
+    ].slice(0, 100);
+    saveDemoState(state);
+  } catch (err) {
+    console.warn('logActivity skipped:', err);
+  }
 }

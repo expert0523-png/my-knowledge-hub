@@ -134,4 +134,23 @@ describe('recurrence & search helpers', () => {
       'tomorrow_allday',
     ]);
   });
+
+  it('skips dates listed in exdates when expanding a recurring event', () => {
+    const start = new Date(2026, 11, 1, 10, 0);
+    const end = new Date(2026, 11, 1, 11, 0);
+    const ev = makeEvent({
+      startAt: start.toISOString(),
+      endAt: end.toISOString(),
+      rrule: buildRRuleString('weekly', start),
+      exdates: ['2026-12-08', '2026-12-22'],
+    });
+
+    const instances = expandEventsInRange(
+      [ev],
+      new Date(2026, 11, 1, 0, 0),
+      new Date(2026, 11, 31, 23, 59)
+    );
+
+    expect(instances.map((i) => i.start.getDate())).toEqual([1, 15, 29]);
+  });
 });

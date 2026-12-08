@@ -65,6 +65,13 @@ export function describeRRule(rruleString: string | null): string {
   return until ? `${labelMap[preset]}（至 ${until}）` : labelMap[preset];
 }
 
+function toLocalDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 /**
  * Expands both single and recurring CalendarEvents into concrete EventInstances
  * overlapping [rangeStart, rangeEnd].
@@ -99,8 +106,10 @@ export function expandEventsInRange(
       // Pad search window back by event duration so multi-day occurrences starting before rangeStart still appear
       const searchStart = new Date(rangeStart.getTime() - durationMs);
       const dates = rule.between(searchStart, rangeEnd, true);
+      const exSet = event.exdates?.length ? new Set(event.exdates) : null;
 
       for (const occurrenceStart of dates) {
+        if (exSet && exSet.has(toLocalDateKey(occurrenceStart))) continue;
         const occurrenceEnd = new Date(occurrenceStart.getTime() + durationMs);
         if (occurrenceEnd >= rangeStart && occurrenceStart <= rangeEnd) {
           instances.push({
