@@ -241,8 +241,8 @@ export function EventModal({
             />
           </div>
 
-          {/* Calendar Picker (when user has multiple calendars & creating a new event) */}
-          {!editingEvent && calendars.length > 1 && (
+          {/* Calendar Picker (works for both creating and moving an existing event between calendars) */}
+          {calendars.length > 1 && (
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1.5">歸屬日曆</label>
               <div className="flex flex-wrap gap-2">
@@ -253,9 +253,14 @@ export function EventModal({
                       key={cal.id}
                       type="button"
                       onClick={() => {
+                        if (cal.id === targetCalendarId) return;
+                        const currentLabelName = labels.find((l) => l.id === labelId)?.name;
                         setTargetCalendarId(cal.id);
                         const nextLabels = labelsByCal[cal.id] ?? [];
-                        setLabelId(nextLabels[0]?.id ?? '');
+                        const sameNameMatch = currentLabelName
+                          ? nextLabels.find((l) => l.name === currentLabelName)
+                          : undefined;
+                        setLabelId(sameNameMatch?.id ?? nextLabels[0]?.id ?? '');
                       }}
                       className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition cursor-pointer ${
                         selected

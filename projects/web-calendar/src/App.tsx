@@ -1053,8 +1053,17 @@ export function App() {
             setEditingEvent(null);
           }}
           onSave={async (targetCalId, data, existingId) => {
-            await saveEvent(user, targetCalId, data, existingId);
-            showToast(existingId ? '已更新行程' : '已新增行程');
+            if (existingId && editingEvent && editingEvent.calendarId !== targetCalId) {
+              // Move event to the newly selected calendar
+              await saveEvent(user, targetCalId, data);
+              await deleteEvent(user, editingEvent.calendarId, existingId);
+              setActiveInstance(null);
+              const destName = calendars.find((c) => c.id === targetCalId)?.name ?? '目標日曆';
+              showToast(`已將「${data.title}」移至「${destName}」`);
+            } else {
+              await saveEvent(user, targetCalId, data, existingId);
+              showToast(existingId ? '已更新行程' : '已新增行程');
+            }
           }}
         />
       )}
