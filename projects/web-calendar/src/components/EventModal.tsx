@@ -32,6 +32,43 @@ function toTimeInput(d: Date): string {
   return format(d, 'HH:mm');
 }
 
+const TIME_PRESETS_24H = Array.from({ length: 48 }, (_, i) => {
+  const h = String(Math.floor(i / 2)).padStart(2, '0');
+  const m = i % 2 === 0 ? '00' : '30';
+  return `${h}:${m}`;
+});
+
+/**
+ * Parses flexible 24-hour inputs like "2000", "20:00", "930", "9:30", "8" into "HH:mm".
+ */
+function normalize24hTime(raw: string): string | null {
+  const s = raw.trim().replace('：', ':');
+  if (!s) return null;
+
+  let h = -1;
+  let m = 0;
+
+  if (/^\d{1,2}:\d{1,2}$/.test(s)) {
+    const [hs, ms] = s.split(':');
+    h = Number(hs);
+    m = Number(ms);
+  } else if (/^\d{4}$/.test(s)) {
+    h = Number(s.slice(0, 2));
+    m = Number(s.slice(2, 4));
+  } else if (/^\d{3}$/.test(s)) {
+    h = Number(s.slice(0, 1));
+    m = Number(s.slice(1, 3));
+  } else if (/^\d{1,2}$/.test(s)) {
+    h = Number(s);
+    m = 0;
+  } else {
+    return null;
+  }
+
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 export function EventModal({
   labels,
   initialDate,
@@ -82,19 +119,20 @@ export function EventModal({
   };
 
   const handleStartTimeChange = (nextStartTime: string) => {
-    if (!nextStartTime) {
-      setStartTime(nextStartTime);
-      return;
-    }
-    const prevStart = new Date(`${startDate}T${startTime}:00`);
-    const prevEnd = new Date(`${endDate}T${endTime}:00`);
+    setStartTime(nextStartTime);
+    const normalized = normalize24hTime(nextStartTime);
+    if (!normalized) return;
+
+    const prevStartNorm = normalize24hTime(startTime) ?? '09:00';
+    const prevEndNorm = normalize24hTime(endTime) ?? '10:00';
+    const prevStart = new Date(`${startDate}T${prevStartNorm}:00`);
+    const prevEnd = new Date(`${endDate}T${prevEndNorm}:00`);
     const durationMs =
       !Number.isNaN(prevStart.getTime()) && !Number.isNaN(prevEnd.getTime()) && prevEnd > prevStart
         ? prevEnd.getTime() - prevStart.getTime()
         : 60 * 60 * 1000;
 
-    setStartTime(nextStartTime);
-    const nextStart = new Date(`${startDate}T${nextStartTime}:00`);
+    const nextStart = new Date(`${startDate}T${normalized}:00`);
     if (!Number.isNaN(nextStart.getTime())) {
       const nextEnd = new Date(nextStart.getTime() + durationMs);
       setEndDate(toDateInput(nextEnd));
@@ -107,12 +145,14 @@ export function EventModal({
     if (!title.trim()) return;
     setSaving(true);
     try {
+      const normStartTime = normalize24hTime(startTime) ?? '09:00';
+      const normEndTime = normalize24hTime(endTime) ?? '10:00';
       const start = allDay
         ? new Date(`${startDate}T00:00:00`)
-        : new Date(`${startDate}T${startTime}:00`);
+        : new Date(`${startDate}T${normStartTime}:00`);
       let end = allDay
         ? new Date(`${endDate}T23:59:59`)
-        : new Date(`${endDate}T${endTime}:00`);
+        : new Date(`${endDate}T${normEndTime}:00`);
       if (end < start) {
         end = new Date(start.getTime() + 60 * 60 * 1000);
       }
@@ -220,25 +260,39 @@ export function EventModal({
             />
           </label>
 
-          {/* Start / End (stacked rows so zh-TW AM/PM time inputs never overlap) */}
+          {/* Start / End (24h text+datalist so typing 1300 / 2000 always works accurately) */}
+          <datalist id="treecal-time-24h">
+            {TIME_PRESETS_24H.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">開始</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">
+                開始{!allDay && <span className="text-slate-400 font-normal ml-1">（24 小時制，可直接打 1300、2000）</span>}
+              </label>
               <div className="flex gap-2">
                 <input
                   type="date"
                   required
                   value={startDate}
                   onChange={(e) => handleStartDateChange(e.target.value)}
-                  className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 {!allDay && (
                   <input
-                    type="time"
+                    type="text"
+                    inputMode="numeric"
+                    list="treecal-time-24h"
                     required
                     value={startTime}
+                    placeholder="HH:mm"
                     onChange={(e) => handleStartTimeChange(e.target.value)}
-                    className="w-36 sm:w-40 shrink-0 rounded-xl border border-slate-200 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    onBlur={() => {
+                      const norm = normalize24hTime(startTime);
+                      if (norm) setStartTime(norm);
+                    }}
+                    className="w-28 sm:w-32 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 )}
               </div>
@@ -253,15 +307,22 @@ export function EventModal({
                   value={endDate}
                   min={startDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 {!allDay && (
                   <input
-                    type="time"
+                    type="text"
+                    inputMode="numeric"
+                    list="treecal-time-24h"
                     required
                     value={endTime}
+                    placeholder="HH:mm"
                     onChange={(e) => setEndTime(e.target.value)}
-                    className="w-36 sm:w-40 shrink-0 rounded-xl border border-slate-200 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    onBlur={() => {
+                      const norm = normalize24hTime(endTime);
+                      if (norm) setEndTime(norm);
+                    }}
+                    className="w-28 sm:w-32 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 )}
               </div>
