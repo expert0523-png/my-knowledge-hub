@@ -605,8 +605,8 @@ export function CalendarViews({
         <div className="overflow-x-auto flex-1">
           <div className="min-w-[680px] h-full flex flex-col">
             {/* Header row */}
-            <div className="grid grid-cols-[56px_repeat(7,1fr)] border-b border-slate-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <div className="p-2 text-[11px] text-slate-400 text-center">全天</div>
+            <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-slate-300 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-900 z-10">
+              <div className="p-2 text-[11px] text-slate-400 text-center flex items-center justify-center">時間</div>
               {weekDays.map((day) => {
                 const today = isToday(day);
                 const dow = day.getDay();
@@ -615,7 +615,7 @@ export function CalendarViews({
                   <div
                     key={day.toISOString()}
                     onClick={() => onSelectDate(day)}
-                    className={`p-2 text-center border-l border-slate-100 dark:border-slate-800 cursor-pointer ${
+                    className={`p-2 text-center border-l border-slate-200 dark:border-slate-700 min-w-0 overflow-hidden cursor-pointer ${
                       today
                         ? 'bg-amber-50/80 dark:bg-amber-950/35'
                         : meta.isHoliday
@@ -654,8 +654,8 @@ export function CalendarViews({
             </div>
 
             {/* All-day row */}
-            <div className="grid grid-cols-[56px_repeat(7,1fr)] border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/40">
-              <div className="p-1.5 text-[10px] text-slate-400 text-center">All-day</div>
+            <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/40">
+              <div className="p-1.5 text-[11px] text-slate-400 text-center flex items-center justify-center">全天</div>
               {weekDays.map((day) => {
                 const allDayEvents = instances.filter(
                   (inst) => inst.event.allDay && overlapsDay(inst, day)
@@ -663,7 +663,7 @@ export function CalendarViews({
                 return (
                   <div
                     key={day.toISOString()}
-                    className="p-1 border-l border-slate-100 dark:border-slate-800 space-y-1 min-h-[34px]"
+                    className="p-1 border-l border-slate-200 dark:border-slate-700 space-y-1 min-h-[34px] min-w-0 overflow-hidden"
                   >
                     {allDayEvents.map((inst) => {
                       const color = getLabelColor(labels, inst.event.labelId);
@@ -711,7 +711,7 @@ export function CalendarViews({
               {HOURS.map((hour) => (
                 <div
                   key={hour}
-                  className="grid grid-cols-[56px_repeat(7,1fr)] border-b border-slate-100 dark:border-slate-800 min-h-[48px]"
+                  className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-slate-200 dark:border-slate-800 min-h-[48px]"
                 >
                   <div className="pr-2 pt-1 text-right text-[11px] text-slate-400">
                     {String(hour).padStart(2, '0')}:00
@@ -743,7 +743,7 @@ export function CalendarViews({
                           if (dropTargetKey === slotKey) setDropTargetKey(null);
                         }}
                         onDrop={(e) => handleDropOnTarget(e, day, hour)}
-                        className={`border-l border-slate-100 dark:border-slate-800 p-0.5 space-y-1 cursor-pointer transition ${
+                        className={`border-l border-slate-200 dark:border-slate-800 p-0.5 space-y-1 min-w-0 overflow-hidden cursor-pointer transition ${
                           isSlotHover
                             ? 'bg-emerald-100/70 dark:bg-emerald-900/40 ring-1 ring-inset ring-emerald-400'
                             : meta.isHoliday
