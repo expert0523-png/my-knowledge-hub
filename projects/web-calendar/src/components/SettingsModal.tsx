@@ -20,6 +20,7 @@ import {
 
 interface SettingsModalProps {
   user: UserProfile;
+  calendars: SharedCalendar[];
   activeCalendar: SharedCalendar | null;
   theme: AppTheme;
   dgpaYear: number;
@@ -28,6 +29,7 @@ interface SettingsModalProps {
   dgpaAutoSync: boolean;
   printFestivalIcons: boolean;
   onClose: () => void;
+  onSelectCalendar: (calendarId: string) => void;
   onSelectTheme: (theme: AppTheme) => void;
   onSyncDgpa: () => Promise<void>;
   onToggleDgpaAutoSync: (enabled: boolean) => void;
@@ -40,6 +42,7 @@ interface SettingsModalProps {
 
 export function SettingsModal({
   user,
+  calendars,
   activeCalendar,
   theme,
   dgpaYear,
@@ -48,6 +51,7 @@ export function SettingsModal({
   dgpaAutoSync,
   printFestivalIcons,
   onClose,
+  onSelectCalendar,
   onSelectTheme,
   onSyncDgpa,
   onToggleDgpaAutoSync,
@@ -138,12 +142,49 @@ export function SettingsModal({
             </div>
           </section>
 
-          {/* Shared Calendar Invite */}
+          {/* Shared Calendar Invite & Member Management */}
           {activeCalendar && (
             <section className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                共享日曆邀請（{activeCalendar.name}）
-              </h3>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  共享日曆邀請與成員
+                </h3>
+                {calendars.length > 1 ? (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {calendars.map((cal) => {
+                      const selected = cal.id === activeCalendar.id;
+                      return (
+                        <button
+                          key={cal.id}
+                          type="button"
+                          onClick={() => {
+                            setCopied(false);
+                            onSelectCalendar(cal.id);
+                          }}
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1 border transition cursor-pointer ${
+                            selected
+                              ? 'text-white border-transparent shadow-2xs'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                          }`}
+                          style={selected ? { backgroundColor: cal.color } : undefined}
+                        >
+                          {!selected && (
+                            <span
+                              className="w-2 h-2 rounded-full"
+                              style={{ backgroundColor: cal.color }}
+                            />
+                          )}
+                          {cal.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {activeCalendar.name}
+                  </span>
+                )}
+              </div>
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                   <span>邀請碼（目前 {activeCalendar.members.length} 位成員）</span>

@@ -1083,6 +1083,7 @@ export function App() {
       {settingsOpen && (
         <SettingsModal
           user={user}
+          calendars={calendars}
           activeCalendar={activeCalendar}
           theme={appTheme}
           dgpaYear={viewedYear}
@@ -1091,6 +1092,7 @@ export function App() {
           dgpaAutoSync={dgpaAutoSync}
           printFestivalIcons={printFestivalIcons}
           onClose={() => setSettingsOpen(false)}
+          onSelectCalendar={(calId) => setActiveCalendarId(calId)}
           onSelectTheme={(nextTheme) => {
             setAppTheme(nextTheme);
           }}
