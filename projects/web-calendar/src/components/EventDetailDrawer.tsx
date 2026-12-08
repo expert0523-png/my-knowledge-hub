@@ -85,9 +85,13 @@ export function EventDetailDrawer({
   const color = label?.color ?? '#10b981';
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]">
-      <div className="fixed inset-0" onClick={onClose} />
-      <div className="relative z-10 w-full sm:max-w-md bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] sm:p-4 no-print"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="relative z-10 w-full sm:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] sm:h-[620px] flex flex-col overflow-hidden">
         {/* Top color accent bar + actions */}
         <div
           className="px-5 py-4 text-white flex items-start justify-between gap-3 shrink-0"
