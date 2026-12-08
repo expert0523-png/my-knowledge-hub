@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { format } from 'date-fns';
 import { X } from 'lucide-react';
 import { buildRRuleString, parseRecurrencePreset } from '../lib/recurrence';
@@ -98,45 +98,58 @@ export function EventModal({
   const [description, setDescription] = useState(editingEvent?.description ?? prefillDescription);
   const [saving, setSaving] = useState(false);
 
-  const handleStartDateChange = (nextStartDate: string) => {
-    if (!nextStartDate) {
-      setStartDate(nextStartDate);
-      return;
-    }
-    const prevStart = new Date(`${startDate}T${allDay ? '00:00' : startTime}:00`);
-    const prevEnd = new Date(`${endDate}T${allDay ? '00:00' : endTime}:00`);
-    const durationMs = Math.max(0, prevEnd.getTime() - prevStart.getTime());
+  // Preserve stable duration across keystrokes so typing "2200" never jumps mid-input
+  const durationMsRef = useRef<number>(
+    Math.max(60 * 60 * 1000, defaultEnd.getTime() - defaultStart.getTime())
+  );
 
-    setStartDate(nextStartDate);
-    if (!Number.isNaN(prevStart.getTime()) && !Number.isNaN(prevEnd.getTime())) {
-      const nextStart = new Date(`${nextStartDate}T${allDay ? '00:00' : startTime}:00`);
-      const nextEnd = new Date(nextStart.getTime() + durationMs);
-      setEndDate(toDateInput(nextEnd));
-      if (!allDay) setEndTime(toTimeInput(nextEnd));
-    } else if (nextStartDate > endDate) {
-      setEndDate(nextStartDate);
+  const syncEndFromStart = (sDate: string, sTimeNorm: string) => {
+    const nextStart = new Date(`${sDate}T${sTimeNorm}:00`);
+    if (Number.isNaN(nextStart.getTime())) return;
+    const nextEnd = new Date(nextStart.getTime() + durationMsRef.current);
+    setEndDate(toDateInput(nextEnd));
+    if (!allDay) setEndTime(toTimeInput(nextEnd));
+  };
+
+  const updateSavedDuration = (sDate: string, sTime: string, eDate: string, eTime: string) => {
+    const sNorm = normalize24hTime(sTime);
+    const eNorm = normalize24hTime(eTime);
+    if (!sNorm || !eNorm) return;
+    const s = new Date(`${sDate}T${sNorm}:00`);
+    const e = new Date(`${eDate}T${eNorm}:00`);
+    if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime()) && e > s) {
+      durationMsRef.current = e.getTime() - s.getTime();
     }
+  };
+
+  const handleStartDateChange = (nextStartDate: string) => {
+    setStartDate(nextStartDate);
+    if (!nextStartDate) return;
+    const sNorm = allDay ? '00:00' : (normalize24hTime(startTime) ?? '09:00');
+    syncEndFromStart(nextStartDate, sNorm);
   };
 
   const handleStartTimeChange = (nextStartTime: string) => {
     setStartTime(nextStartTime);
-    const normalized = normalize24hTime(nextStartTime);
-    if (!normalized) return;
+    // Only auto-sync while typing if user selected a full "HH:mm" preset from dropdown
+    if (/^\d{2}:\d{2}$/.test(nextStartTime)) {
+      syncEndFromStart(startDate, nextStartTime);
+    }
+  };
 
-    const prevStartNorm = normalize24hTime(startTime) ?? '09:00';
-    const prevEndNorm = normalize24hTime(endTime) ?? '10:00';
-    const prevStart = new Date(`${startDate}T${prevStartNorm}:00`);
-    const prevEnd = new Date(`${endDate}T${prevEndNorm}:00`);
-    const durationMs =
-      !Number.isNaN(prevStart.getTime()) && !Number.isNaN(prevEnd.getTime()) && prevEnd > prevStart
-        ? prevEnd.getTime() - prevStart.getTime()
-        : 60 * 60 * 1000;
+  const handleStartTimeBlur = () => {
+    const norm = normalize24hTime(startTime);
+    if (norm) {
+      setStartTime(norm);
+      syncEndFromStart(startDate, norm);
+    }
+  };
 
-    const nextStart = new Date(`${startDate}T${normalized}:00`);
-    if (!Number.isNaN(nextStart.getTime())) {
-      const nextEnd = new Date(nextStart.getTime() + durationMs);
-      setEndDate(toDateInput(nextEnd));
-      setEndTime(toTimeInput(nextEnd));
+  const handleEndTimeBlur = () => {
+    const norm = normalize24hTime(endTime);
+    if (norm) {
+      setEndTime(norm);
+      updateSavedDuration(startDate, startTime, endDate, norm);
     }
   };
 
@@ -288,10 +301,7 @@ export function EventModal({
                     value={startTime}
                     placeholder="HH:mm"
                     onChange={(e) => handleStartTimeChange(e.target.value)}
-                    onBlur={() => {
-                      const norm = normalize24hTime(startTime);
-                      if (norm) setStartTime(norm);
-                    }}
+                    onBlur={handleStartTimeBlur}
                     className="w-28 sm:w-32 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 )}
@@ -306,7 +316,10 @@ export function EventModal({
                   required
                   value={endDate}
                   min={startDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    updateSavedDuration(startDate, startTime, e.target.value, endTime);
+                  }}
                   className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 {!allDay && (
@@ -318,10 +331,7 @@ export function EventModal({
                     value={endTime}
                     placeholder="HH:mm"
                     onChange={(e) => setEndTime(e.target.value)}
-                    onBlur={() => {
-                      const norm = normalize24hTime(endTime);
-                      if (norm) setEndTime(norm);
-                    }}
+                    onBlur={handleEndTimeBlur}
                     className="w-28 sm:w-32 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 )}
