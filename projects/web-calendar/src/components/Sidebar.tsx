@@ -30,7 +30,6 @@ import { isFirebaseConfigured } from '../lib/firebase';
 interface SidebarProps {
   user: UserProfile;
   calendars: SharedCalendar[];
-  activeCalendar: SharedCalendar | null;
   visibleCalendarIds: Set<string>;
   labels: CalendarLabel[];
   allLabels: CalendarLabel[];
@@ -41,7 +40,6 @@ interface SidebarProps {
   onToggleDesktopCollapse: () => void;
   onCloseMobile: () => void;
   onOpenSettings: () => void;
-  onSelectCalendar: (calendarId: string) => void;
   onToggleCalendarVisible: (calendarId: string) => void;
   onCreateCalendar: (name: string, color: string) => Promise<void>;
   onUpdateCalendar: (calendarId: string, name: string, color: string) => Promise<void>;
@@ -58,7 +56,6 @@ interface SidebarProps {
 export function Sidebar({
   user,
   calendars,
-  activeCalendar,
   visibleCalendarIds,
   labels,
   allLabels,
@@ -69,7 +66,6 @@ export function Sidebar({
   onToggleDesktopCollapse,
   onCloseMobile,
   onOpenSettings,
-  onSelectCalendar,
   onToggleCalendarVisible,
   onCreateCalendar,
   onUpdateCalendar,
@@ -310,7 +306,6 @@ export function Sidebar({
 
               <div className="space-y-1">
                 {calendars.map((cal) => {
-                  const isActive = activeCalendar?.id === cal.id;
                   const isVisible = visibleCalendarIds.has(cal.id);
                   const isEditing = editingCalId === cal.id;
                   const canDelete = calendars.length > 1 && cal.createdBy === user.uid;
@@ -370,32 +365,27 @@ export function Sidebar({
                   return (
                     <div
                       key={cal.id}
-                      className={`group flex items-center justify-between gap-1 px-2 py-2 rounded-xl text-sm transition ${
-                        isActive
-                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200 font-semibold'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      } ${!isVisible ? 'opacity-50' : ''}`}
+                      className={`group flex items-center justify-between gap-1 px-2 py-2 rounded-xl text-sm transition hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                        isVisible
+                          ? 'text-slate-800 dark:text-slate-100 font-medium'
+                          : 'text-slate-400 dark:text-slate-500 opacity-60'
+                      }`}
                     >
                       <button
                         type="button"
-                        title={isVisible ? '取消勾選（隱藏此日曆行程）' : '勾選（疊加顯示此日曆行程）'}
+                        title={isVisible ? '取消勾選（隱藏此日曆行程）' : '勾選（顯示此日曆行程）'}
                         onClick={() => onToggleCalendarVisible(cal.id)}
-                        className="w-4 h-4 rounded-md shrink-0 flex items-center justify-center text-white transition cursor-pointer"
-                        style={{
-                          backgroundColor: isVisible ? cal.color : 'transparent',
-                          border: `2px solid ${cal.color}`,
-                        }}
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                       >
-                        {isVisible && <Check className="w-3 h-3 stroke-[3]" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectCalendar(cal.id);
-                          onCloseMobile();
-                        }}
-                        className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer pl-1"
-                      >
+                        <span
+                          className="w-4 h-4 rounded-md shrink-0 flex items-center justify-center text-white transition"
+                          style={{
+                            backgroundColor: isVisible ? cal.color : 'transparent',
+                            border: `2px solid ${cal.color}`,
+                          }}
+                        >
+                          {isVisible && <Check className="w-3 h-3 stroke-[3]" />}
+                        </span>
                         <span className="truncate">{cal.name}</span>
                       </button>
                       <div className="flex items-center gap-0.5 shrink-0">

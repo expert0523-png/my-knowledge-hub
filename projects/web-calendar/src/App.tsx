@@ -484,7 +484,6 @@ export function App() {
       <Sidebar
         user={user}
         calendars={calendars}
-        activeCalendar={activeCalendar}
         visibleCalendarIds={visibleCalendarIds}
         labels={activeLabels}
         allLabels={allVisibleLabels}
@@ -495,10 +494,6 @@ export function App() {
         onToggleDesktopCollapse={() => setDesktopSidebarCollapsed((c) => !c)}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onOpenSettings={() => setSettingsOpen(true)}
-        onSelectCalendar={(calId) => {
-          setActiveCalendarId(calId);
-          setVisibleCalendarIds(new Set([calId]));
-        }}
         onToggleCalendarVisible={(calId) => {
           setVisibleCalendarIds((prev) => {
             const next = new Set(prev);
@@ -508,8 +503,13 @@ export function App() {
                 return prev;
               }
               next.delete(calId);
+              if (activeCalendarId === calId) {
+                const firstRemaining = Array.from(next)[0] ?? null;
+                setActiveCalendarId(firstRemaining);
+              }
             } else {
               next.add(calId);
+              setActiveCalendarId(calId);
             }
             return next;
           });
