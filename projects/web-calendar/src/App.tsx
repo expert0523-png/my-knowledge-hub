@@ -149,6 +149,18 @@ export function App() {
     localStorage.setItem('treecal_style_theme', appTheme);
   }, [appTheme]);
 
+  // Keep iOS Safari / PWA status bar theme-color matched to the solid header background
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    const color = darkMode
+      ? '#0f172a'
+      : appTheme === 'minimal'
+      ? '#f7f6f2'
+      : '#ffffff';
+    meta.setAttribute('content', color);
+  }, [darkMode, appTheme]);
+
   // Auto-sync Taiwan DGPA holidays & makeup workdays for currently viewed year
   const viewedYear = currentDate.getFullYear();
   useEffect(() => {
@@ -576,7 +588,7 @@ export function App() {
         </div>
 
         {/* Top Toolbar (2 clean rows on iPhone/mobile, 1 spacious row on iPad/desktop) */}
-        <header className="bg-white dark:bg-slate-900 border-b border-slate-300 dark:border-slate-700 px-3 sm:px-5 py-2 md:py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 shrink-0 no-print">
+        <header className="bg-white dark:bg-slate-900 border-b border-slate-300 dark:border-slate-700 px-3 sm:px-5 safe-top pb-2 md:py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 shrink-0 no-print">
           {/* Row 1 (mobile) / Left section (iPad & desktop) */}
           <div className="flex items-center justify-between md:justify-start gap-1.5 sm:gap-2 min-w-0">
             <div className="flex items-center gap-1 sm:gap-2 min-w-0">

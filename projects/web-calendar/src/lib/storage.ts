@@ -412,10 +412,10 @@ export async function createCalendar(
   };
 
   const defaultLabels = [
-    { name: '一般行程', color: '#10b981' },
-    { name: '出遊聚餐', color: '#f59e0b' },
-    { name: '工作待辦', color: '#3b82f6' },
-    { name: '重要提醒', color: '#f43f5e' },
+    { name: '一般行程', color: '#10b981', order: 0 },
+    { name: '工作待辦', color: '#3b82f6', order: 1 },
+    { name: '重要提醒', color: '#f43f5e', order: 2 },
+    { name: '出遊聚餐', color: '#f59e0b', order: 3 },
   ];
 
   if (isFirebaseConfigured && db) {
@@ -431,6 +431,7 @@ export async function createCalendar(
           calendarId: ref.id,
           name: lbl.name,
           color: lbl.color,
+          order: lbl.order,
         })
       ),
     ]);
@@ -612,6 +613,22 @@ export async function deleteCalendar(
 // Labels API
 // ============================================================
 
+const DEFAULT_LABEL_ORDER: Record<string, number> = {
+  一般行程: 0,
+  工作待辦: 1,
+  重要提醒: 2,
+  出遊聚餐: 3,
+};
+
+function sortLabels(labels: CalendarLabel[]): CalendarLabel[] {
+  return [...labels].sort((a, b) => {
+    const orderA = a.order ?? DEFAULT_LABEL_ORDER[a.name] ?? 1000;
+    const orderB = b.order ?? DEFAULT_LABEL_ORDER[b.name] ?? 1000;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.name.localeCompare(b.name, 'zh-Hant');
+  });
+}
+
 export function subscribeLabels(
   user: UserProfile,
   calendarId: string,
@@ -622,7 +639,11 @@ export function subscribeLabels(
     return onSnapshot(
       ref,
       (snap) => {
-        callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CalendarLabel, 'id'>) })));
+        callback(
+          sortLabels(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CalendarLabel, 'id'>) }))
+          )
+        );
       },
       (err) => {
         console.warn('subscribeLabels error:', err.message);
@@ -632,7 +653,7 @@ export function subscribeLabels(
 
   const emit = () => {
     const state = loadDemoState(user);
-    callback(state.labels.filter((l) => l.calendarId === calendarId));
+    callback(sortLabels(state.labels.filter((l) => l.calendarId === calendarId)));
   };
   emit();
   demoListeners.add(emit);
@@ -647,16 +668,18 @@ export async function createLabel(
   name: string,
   color: string
 ): Promise<void> {
+  const order = Date.now();
   if (isFirebaseConfigured && db) {
     await addDoc(collection(db, 'calendars', calendarId, 'labels'), {
       calendarId,
       name: name.trim(),
       color,
+      order,
     });
     return;
   }
   const state = loadDemoState(user);
-  state.labels.push({ id: makeId('lbl'), calendarId, name: name.trim(), color });
+  state.labels.push({ id: makeId('lbl'), calendarId, name: name.trim(), color, order });
   saveDemoState(state);
 }
 

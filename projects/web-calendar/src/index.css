@@ -16,6 +16,9 @@
 }
 
 @layer utilities {
+  .safe-top {
+    padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+  }
   .safe-bottom {
     padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
   }
@@ -136,8 +139,7 @@ html[data-theme="pastel"]:not(.dark) main {
 
 html[data-theme="pastel"]:not(.dark) header,
 html[data-theme="pastel"]:not(.dark) aside > div {
-  background-color: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(8px);
+  background-color: #ffffff;
 }
 
 html[data-theme="pastel"]:not(.dark) .bg-emerald-500 {

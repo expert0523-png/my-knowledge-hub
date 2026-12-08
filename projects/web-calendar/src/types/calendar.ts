@@ -68,6 +68,7 @@ export interface CalendarLabel {
   calendarId: string;
   name: string;
   color: string;
+  order?: number;
 }
 
 export interface CalendarEvent {
