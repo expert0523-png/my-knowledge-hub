@@ -804,19 +804,19 @@ export function App() {
 
           {/* Row 2 (mobile: Today + Prev/Next on left, Month/Week/Day on right) | Right section (iPad & desktop) */}
           <div className="flex items-center justify-between md:justify-end gap-1.5 shrink-0">
-            {/* Mobile-only Today + Prev/Next */}
-            <div className="flex md:hidden items-center gap-1">
+            {/* Mobile-only Today + Prev/Next + Visible calendars pill */}
+            <div className="flex md:hidden items-center gap-1 min-w-0">
               <button
                 type="button"
                 onClick={handleToday}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
               >
                 今天
               </button>
               <button
                 type="button"
                 onClick={() => handleNavigate(-1)}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                 aria-label="上一頁"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -824,16 +824,35 @@ export function App() {
               <button
                 type="button"
                 onClick={() => handleNavigate(1)}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                 aria-label="下一頁"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
-              {activeCalendar && (
-                <span className="text-[11px] text-slate-400 truncate max-w-[110px] ml-1">
-                  {activeCalendar.name}
-                </span>
-              )}
+              {(() => {
+                const visibleCals = calendars.filter((c) => visibleCalendarIds.has(c.id));
+                if (visibleCals.length === 0) return null;
+                const names = visibleCals.map((c) => c.name).join('、');
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(true)}
+                    title={`目前顯示：${names}（點擊切換）`}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 max-w-[140px] min-w-0 cursor-pointer transition"
+                  >
+                    <span className="flex items-center -space-x-1 shrink-0">
+                      {visibleCals.slice(0, 3).map((cal) => (
+                        <span
+                          key={cal.id}
+                          className="w-2 h-2 rounded-full ring-1 ring-white dark:ring-slate-800"
+                          style={{ backgroundColor: cal.color }}
+                        />
+                      ))}
+                    </span>
+                    <span className="truncate">{names}</span>
+                  </button>
+                );
+              })()}
             </div>
 
             {/* View Mode Segmented Control */}
