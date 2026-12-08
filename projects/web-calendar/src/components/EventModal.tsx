@@ -262,16 +262,19 @@ export function EventModal({
                           : undefined;
                         setLabelId(sameNameMatch?.id ?? nextLabels[0]?.id ?? '');
                       }}
-                      className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
                         selected
-                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent'
-                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                          ? 'text-white border-transparent shadow-xs'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
                       }`}
+                      style={selected ? { backgroundColor: cal.color } : undefined}
                     >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full"
-                        style={{ backgroundColor: cal.color }}
-                      />
+                      {!selected && (
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: cal.color }}
+                        />
+                      )}
                       {cal.name}
                     </button>
                   );
