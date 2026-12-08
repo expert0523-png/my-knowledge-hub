@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Settings,
   Upload,
+  UserMinus,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -14,9 +15,11 @@ import {
   THEME_OPTIONS,
   type AppTheme,
   type SharedCalendar,
+  type UserProfile,
 } from '../types/calendar';
 
 interface SettingsModalProps {
+  user: UserProfile;
   activeCalendar: SharedCalendar | null;
   theme: AppTheme;
   dgpaYear: number;
@@ -30,11 +33,13 @@ interface SettingsModalProps {
   onToggleDgpaAutoSync: (enabled: boolean) => void;
   onTogglePrintFestivalIcons: (enabled: boolean) => void;
   onRegenerateInvite: () => Promise<void>;
+  onRemoveMember: (targetUid: string, displayName: string) => Promise<void>;
   onImportIcs: () => void;
   onExportIcs: () => void;
 }
 
 export function SettingsModal({
+  user,
   activeCalendar,
   theme,
   dgpaYear,
@@ -48,6 +53,7 @@ export function SettingsModal({
   onToggleDgpaAutoSync,
   onTogglePrintFestivalIcons,
   onRegenerateInvite,
+  onRemoveMember,
   onImportIcs,
   onExportIcs,
 }: SettingsModalProps) {
@@ -181,6 +187,65 @@ export function SettingsModal({
                     <RefreshCw className={`w-3.5 h-3.5 ${rotating ? 'animate-spin' : ''}`} />
                     重設
                   </button>
+                </div>
+
+                {/* Member list & management */}
+                <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    成員管理（{activeCalendar.members.length} 人）
+                  </p>
+                  {activeCalendar.members.map((m) => {
+                    const isOwner = m.uid === activeCalendar.createdBy;
+                    const isSelf = m.uid === user.uid;
+                    const canRemove =
+                      !isOwner &&
+                      (activeCalendar.createdBy === user.uid || isSelf);
+                    return (
+                      <div
+                        key={m.uid}
+                        className="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                            {m.displayName}
+                            {isSelf && (
+                              <span className="ml-1 text-[10px] font-normal text-slate-400">
+                                （你）
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-slate-400 truncate">{m.email}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                              isOwner
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {isOwner ? '建立者' : '成員'}
+                          </span>
+                          {canRemove && (
+                            <button
+                              type="button"
+                              title={isSelf ? '退出此共享日曆' : `移除成員 ${m.displayName}`}
+                              onClick={async () => {
+                                const msg = isSelf
+                                  ? `確定要退出共享日曆「${activeCalendar.name}」嗎？`
+                                  : `確定要將「${m.displayName}」移出「${activeCalendar.name}」嗎？`;
+                                if (!window.confirm(msg)) return;
+                                await onRemoveMember(m.uid, m.displayName);
+                              }}
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                            >
+                              <UserMinus className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </section>

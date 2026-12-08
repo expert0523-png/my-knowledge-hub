@@ -347,6 +347,17 @@ export async function logoutUser(): Promise<void> {
 // Calendars API
 // ============================================================
 
+function deduplicateMembers(members: SharedCalendar['members']): SharedCalendar['members'] {
+  const byUid = new Map<string, SharedCalendar['members'][number]>();
+  for (const m of members) {
+    const existing = byUid.get(m.uid);
+    if (!existing || (existing.role !== 'owner' && m.role === 'owner')) {
+      byUid.set(m.uid, m);
+    }
+  }
+  return Array.from(byUid.values());
+}
+
 export function subscribeCalendars(
   user: UserProfile,
   callback: (calendars: SharedCalendar[]) => void
@@ -358,7 +369,14 @@ export function subscribeCalendars(
     );
     return onSnapshot(q, (snap) => {
       const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<SharedCalendar, 'id'>) }))
+        .map((d) => {
+          const data = d.data() as Omit<SharedCalendar, 'id'>;
+          return {
+            id: d.id,
+            ...data,
+            members: deduplicateMembers(data.members ?? []),
+          };
+        })
         .sort((a, b) => a.createdAt - b.createdAt);
       callback(list);
     });
@@ -429,7 +447,7 @@ export async function createCalendar(
 export async function joinCalendarByInviteCode(
   user: UserProfile,
   rawCode: string
-): Promise<SharedCalendar> {
+): Promise<{ calendar: SharedCalendar; alreadyMember: boolean }> {
   const code = rawCode.trim().toUpperCase();
   if (!code) throw new Error('請輸入邀請碼');
 
@@ -440,6 +458,27 @@ export async function joinCalendarByInviteCode(
       throw new Error('找不到此邀請碼對應的共享日曆，請確認是否輸入正確。');
     }
     const { calendarId } = inviteSnap.data() as { calendarId: string };
+
+    // If user can already read the calendar, they are already a member -> do NOT re-append!
+    try {
+      const existingSnap = await getDoc(doc(db, 'calendars', calendarId));
+      if (existingSnap.exists()) {
+        const data = existingSnap.data() as Omit<SharedCalendar, 'id'>;
+        if (data.memberIds?.includes(user.uid)) {
+          return {
+            calendar: {
+              id: calendarId,
+              ...data,
+              members: deduplicateMembers(data.members ?? []),
+            },
+            alreadyMember: true,
+          };
+        }
+      }
+    } catch {
+      // Permission denied means user is NOT a member yet -> proceed to join
+    }
+
     await updateDoc(doc(db, 'calendars', calendarId), {
       memberIds: arrayUnion(user.uid),
       members: arrayUnion({
@@ -452,7 +491,14 @@ export async function joinCalendarByInviteCode(
     });
     const calSnap = await getDoc(doc(db, 'calendars', calendarId));
     const calData = calSnap.data() as Omit<SharedCalendar, 'id'>;
-    return { id: calendarId, ...calData };
+    return {
+      calendar: {
+        id: calendarId,
+        ...calData,
+        members: deduplicateMembers(calData.members ?? []),
+      },
+      alreadyMember: false,
+    };
   }
 
   const state = loadDemoState(user);
@@ -460,7 +506,33 @@ export async function joinCalendarByInviteCode(
   if (!found) {
     throw new Error('找不到此邀請碼（展示模式可用 FAM888 或 WRK202）');
   }
-  return found;
+  return { calendar: found, alreadyMember: true };
+}
+
+export async function removeCalendarMember(
+  user: UserProfile,
+  calendar: SharedCalendar,
+  targetUid: string
+): Promise<void> {
+  if (targetUid === calendar.createdBy) {
+    throw new Error('無法移除日曆建立者');
+  }
+  const nextMemberIds = calendar.memberIds.filter((id) => id !== targetUid);
+  const nextMembers = deduplicateMembers(calendar.members).filter((m) => m.uid !== targetUid);
+
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, 'calendars', calendar.id), {
+      memberIds: nextMemberIds,
+      members: nextMembers,
+    });
+    return;
+  }
+
+  const state = loadDemoState(user);
+  state.calendars = state.calendars.map((c) =>
+    c.id === calendar.id ? { ...c, memberIds: nextMemberIds, members: nextMembers } : c
+  );
+  saveDemoState(state);
 }
 
 export async function regenerateInviteCode(

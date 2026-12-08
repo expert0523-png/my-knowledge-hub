@@ -56,6 +56,7 @@ import {
   joinCalendarByInviteCode,
   logoutUser,
   regenerateInviteCode,
+  removeCalendarMember,
   saveEvent,
   subscribeAuth,
   subscribeCalendars,
@@ -237,9 +238,14 @@ export function App() {
     if (!inviteCode) return;
 
     joinCalendarByInviteCode(user, inviteCode)
-      .then((cal) => {
+      .then(({ calendar: cal, alreadyMember }) => {
         setActiveCalendarId(cal.id);
-        showToast(`已加入共享日曆「${cal.name}」`);
+        setVisibleCalendarIds((prev) => new Set([...prev, cal.id]));
+        showToast(
+          alreadyMember
+            ? `你已經是「${cal.name}」的成員了`
+            : `已加入共享日曆「${cal.name}」`
+        );
         const url = new URL(window.location.href);
         url.searchParams.delete('invite');
         window.history.replaceState({}, '', url.toString());
@@ -528,9 +534,14 @@ export function App() {
           showToast(`已刪除共享日曆「${cal.name}」`);
         }}
         onJoinCalendar={async (code) => {
-          const cal = await joinCalendarByInviteCode(user, code);
+          const { calendar: cal, alreadyMember } = await joinCalendarByInviteCode(user, code);
           setActiveCalendarId(cal.id);
-          showToast(`已加入共享日曆「${cal.name}」`);
+          setVisibleCalendarIds((prev) => new Set([...prev, cal.id]));
+          showToast(
+            alreadyMember
+              ? `你已經是「${cal.name}」的成員了`
+              : `已加入共享日曆「${cal.name}」`
+          );
         }}
         onCreateLabel={async (name, color) => {
           if (!activeCalendarId) return;
@@ -1071,6 +1082,7 @@ export function App() {
       {/* Settings & Tools Modal */}
       {settingsOpen && (
         <SettingsModal
+          user={user}
           activeCalendar={activeCalendar}
           theme={appTheme}
           dgpaYear={viewedYear}
@@ -1096,6 +1108,15 @@ export function App() {
             if (!activeCalendar) return;
             await regenerateInviteCode(user, activeCalendar);
             showToast('已重設邀請碼，舊連結已失效');
+          }}
+          onRemoveMember={async (targetUid, displayName) => {
+            if (!activeCalendar) return;
+            await removeCalendarMember(user, activeCalendar, targetUid);
+            showToast(
+              targetUid === user.uid
+                ? `已退出共享日曆「${activeCalendar.name}」`
+                : `已移除成員「${displayName}」`
+            );
           }}
           onImportIcs={() => icsInputRef.current?.click()}
           onExportIcs={handleExportIcs}
