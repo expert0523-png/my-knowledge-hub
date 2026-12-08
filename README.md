@@ -19,7 +19,16 @@
 
 ---
 
+## 🛠️ 自建工具與專案 (`projects/`)
+
+| 專案名稱 | 技術棧 | 說明 |
+| :--- | :--- | :--- |
+| [📅 TreeCal 響應式共享行事曆 (PWA)](projects/web-calendar/) | React + TypeScript + Tailwind + Firebase | 類 TimeTree 網頁版共享日曆：支援電腦／iPhone／iPad RWD、多人即時同步、活動留言板、Keep 備忘清單、台灣人事總處補班／補假自動同步、農曆節氣、拖曳改期／Ctrl 複製、單頁 A4 列印與 `.ics` 匯入匯出 |
+
+---
+
 ## 📁 目錄結構規劃
 - `topics/`：各個主題的深度調研、SOP 與知識筆記
+- `projects/`：自建的實用網頁工具與開源專案歸檔
 - `reports/`：資料分析與視覺化報告
 - `resources/`：參考連結、收集的素材與程式碼片段

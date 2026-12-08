@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isCalendarMember(calendarId) {
+      return isSignedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/calendars/$(calendarId)).data.memberIds;
+    }
+
+    // Invite lookup table: exact 12-char code lookup ONLY (listing is strictly forbidden)
+    match /invites/{inviteCode} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if isSignedIn()
+        && resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+    }
+
+    // Calendars: strictly readable ONLY by existing members
+    match /calendars/{calendarId} {
+      allow read: if isSignedIn()
+        && request.auth.uid in resource.data.memberIds;
+
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid];
+
+      allow update: if isSignedIn() && (
+        // Existing members can update calendar metadata
+        request.auth.uid in resource.data.memberIds
+        || (
+          // Non-members can ONLY join by supplying the exact secret inviteCode,
+          // and can ONLY append themselves without removing existing members.
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members', 'lastJoinCode']) &&
+          request.resource.data.lastJoinCode == resource.data.inviteCode &&
+          request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+          request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
+          request.auth.uid in request.resource.data.memberIds
+        )
+      );
+
+      allow delete: if isSignedIn() && resource.data.createdBy == request.auth.uid;
+
+      match /labels/{labelId} {
+        allow read, write: if isCalendarMember(calendarId);
+      }
+
+      match /memos/{memoId} {
+        allow read, write: if isCalendarMember(calendarId);
+      }
+
+      match /events/{eventId} {
+        allow read, write: if isCalendarMember(calendarId);
+
+        match /comments/{commentId} {
+          allow read, create: if isCalendarMember(calendarId);
+          allow delete: if isCalendarMember(calendarId) && resource.data.authorId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

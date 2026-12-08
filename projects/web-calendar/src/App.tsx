@@ -1,0 +1,1034 @@
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  addDays,
+  addMonths,
+  addWeeks,
+  endOfDay,
+  endOfMonth,
+  endOfWeek,
+  format,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  subDays,
+  subMonths,
+  subWeeks,
+} from 'date-fns';
+import { zhTW } from 'date-fns/locale';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Menu,
+  Moon,
+  PanelLeftOpen,
+  Plus,
+  Printer,
+  Search,
+  Settings,
+  StickyNote,
+  Sun,
+} from 'lucide-react';
+import { AuthScreen } from './components/AuthScreen';
+import { CalendarViews } from './components/CalendarViews';
+import { EventDetailDrawer } from './components/EventDetailDrawer';
+import { EventModal } from './components/EventModal';
+import { KeepDrawer } from './components/KeepDrawer';
+import { SearchModal } from './components/SearchModal';
+import { SettingsModal } from './components/SettingsModal';
+import { Sidebar } from './components/Sidebar';
+import { exportEventsToIcs, parseIcsEvents } from './lib/ics';
+import { computeRescheduledEvent, expandEventsInRange } from './lib/recurrence';
+import {
+  getDgpaAutoSyncEnabled,
+  getDgpaSyncMeta,
+  setDgpaAutoSyncEnabled,
+  syncDgpaYear,
+} from './lib/taiwanCalendar';
+import {
+  createCalendar,
+  createLabel,
+  createMemo,
+  deleteCalendar,
+  deleteEvent,
+  deleteLabel,
+  deleteMemo,
+  joinCalendarByInviteCode,
+  logoutUser,
+  regenerateInviteCode,
+  saveEvent,
+  subscribeAuth,
+  subscribeCalendars,
+  subscribeEvents,
+  subscribeLabels,
+  subscribeMemos,
+  toggleMemo,
+  updateCalendar,
+  updateLabel,
+} from './lib/storage';
+import type {
+  AppTheme,
+  CalendarEvent,
+  CalendarLabel,
+  CalendarMemo,
+  EventInstance,
+  SharedCalendar,
+  UserProfile,
+  ViewMode,
+} from './types/calendar';
+
+export function App() {
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [calendars, setCalendars] = useState<SharedCalendar[]>([]);
+  const [activeCalendarId, setActiveCalendarId] = useState<string | null>(null);
+  const [labels, setLabels] = useState<CalendarLabel[]>([]);
+  const [hiddenLabelIds, setHiddenLabelIds] = useState<Set<string>>(new Set());
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [memos, setMemos] = useState<CalendarMemo[]>([]);
+
+  const [viewMode, setViewMode] = useState<ViewMode>('month');
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    return localStorage.getItem('treecal_theme') === 'dark';
+  });
+
+  const [appTheme, setAppTheme] = useState<AppTheme>(() => {
+    const saved = localStorage.getItem('treecal_style_theme') as AppTheme | null;
+    return saved && ['modern', 'ocean', 'minimal', 'pastel'].includes(saved)
+      ? saved
+      : 'modern';
+  });
+
+  const [dgpaAutoSync, setDgpaAutoSync] = useState<boolean>(() => getDgpaAutoSyncEnabled());
+  const [dgpaSyncing, setDgpaSyncing] = useState<boolean>(false);
+  const [dgpaVersion, setDgpaVersion] = useState<number>(0);
+  const [printFestivalIcons, setPrintFestivalIcons] = useState<boolean>(() => {
+    return localStorage.getItem('treecal_print_icons') === 'true';
+  });
+
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState<number>(() => new Date().getFullYear());
+  const [jumpDateInput, setJumpDateInput] = useState<string>(() =>
+    format(new Date(), 'yyyy-MM-dd')
+  );
+  const [keepOpen, setKeepOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalInitialDate, setModalInitialDate] = useState<Date>(() => new Date());
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  const [modalPrefill, setModalPrefill] = useState<{ title: string; description: string }>({
+    title: '',
+    description: '',
+  });
+  const [activeInstance, setActiveInstance] = useState<EventInstance | null>(null);
+  const [toast, setToast] = useState<string>('');
+  const icsInputRef = useRef<HTMLInputElement>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3200);
+  };
+
+  // Sync dark mode class & visual theme on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('treecal_theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = appTheme;
+    localStorage.setItem('treecal_style_theme', appTheme);
+  }, [appTheme]);
+
+  // Auto-sync Taiwan DGPA holidays & makeup workdays for currently viewed year
+  const viewedYear = currentDate.getFullYear();
+  useEffect(() => {
+    if (!dgpaAutoSync) return;
+    let cancelled = false;
+    syncDgpaYear(viewedYear, false)
+      .then((res) => {
+        if (!cancelled && res.updated) {
+          setDgpaVersion((v) => v + 1);
+        }
+      })
+      .catch(() => {
+        // silent fallback to built-in holidays when offline or year not published yet
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewedYear, dgpaAutoSync]);
+
+  const handleManualDgpaSync = async () => {
+    if (dgpaSyncing) return;
+    setDgpaSyncing(true);
+    try {
+      const res = await syncDgpaYear(viewedYear, true);
+      setDgpaVersion((v) => v + 1);
+      showToast(
+        `已同步 ${viewedYear} 年人事總處行事曆（假日 ${res.holidayCount} 天、補班 ${res.makeupWorkdayCount} 天）`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '同步失敗，請稍後再試');
+    } finally {
+      setDgpaSyncing(false);
+    }
+  };
+
+  const dgpaSyncMeta = useMemo(
+    () => getDgpaSyncMeta(viewedYear),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [viewedYear, dgpaVersion]
+  );
+
+  // Auth subscription
+  useEffect(() => {
+    return subscribeAuth((u) => {
+      setUser(u);
+      setAuthReady(true);
+    });
+  }, []);
+
+  // Calendars subscription + auto-create first calendar if empty
+  useEffect(() => {
+    if (!user) {
+      setCalendars([]);
+      setActiveCalendarId(null);
+      return;
+    }
+    return subscribeCalendars(user, async (list) => {
+      setCalendars(list);
+      if (list.length === 0) {
+        const newId = await createCalendar(user, '我的共享日曆', '#10b981');
+        setActiveCalendarId(newId);
+      } else {
+        setActiveCalendarId((prev) =>
+          prev && list.some((c) => c.id === prev) ? prev : list[0].id
+        );
+      }
+    });
+  }, [user]);
+
+  // Auto-join calendar if URL contains ?invite=CODE
+  useEffect(() => {
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const inviteCode = params.get('invite');
+    if (!inviteCode) return;
+
+    joinCalendarByInviteCode(user, inviteCode)
+      .then((cal) => {
+        setActiveCalendarId(cal.id);
+        showToast(`已加入共享日曆「${cal.name}」`);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('invite');
+        window.history.replaceState({}, '', url.toString());
+      })
+      .catch((err) => {
+        showToast(err instanceof Error ? err.message : '邀請碼無效');
+      });
+  }, [user]);
+
+  // Labels, Events & Memos subscription for active calendar
+  useEffect(() => {
+    if (!user || !activeCalendarId) {
+      setLabels([]);
+      setEvents([]);
+      setMemos([]);
+      return;
+    }
+    setHiddenLabelIds(new Set());
+    const unsubLabels = subscribeLabels(user, activeCalendarId, setLabels);
+    const unsubEvents = subscribeEvents(user, activeCalendarId, setEvents);
+    const unsubMemos = subscribeMemos(user, activeCalendarId, setMemos);
+    return () => {
+      unsubLabels();
+      unsubEvents();
+      unsubMemos();
+    };
+  }, [user, activeCalendarId]);
+
+  // Keep activeInstance synced when underlying event is edited or deleted
+  useEffect(() => {
+    if (!activeInstance) return;
+    const updated = events.find((e) => e.id === activeInstance.event.id);
+    if (!updated) {
+      setActiveInstance(null);
+    } else if (updated.updatedAt !== activeInstance.event.updatedAt) {
+      setActiveInstance({
+        ...activeInstance,
+        event: updated,
+        start: new Date(updated.startAt),
+        end: new Date(updated.endAt),
+      });
+    }
+  }, [events, activeInstance]);
+
+  // Global Escape key handler to close topmost modal / drawer
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (modalOpen) {
+        setModalOpen(false);
+        setEditingEvent(null);
+      } else if (datePickerOpen) {
+        setDatePickerOpen(false);
+      } else if (settingsOpen) {
+        setSettingsOpen(false);
+      } else if (searchOpen) {
+        setSearchOpen(false);
+      } else if (activeInstance) {
+        setActiveInstance(null);
+      } else if (keepOpen) {
+        setKeepOpen(false);
+      } else if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen, datePickerOpen, settingsOpen, searchOpen, activeInstance, keepOpen, mobileMenuOpen]);
+
+  const activeCalendar = useMemo(
+    () => calendars.find((c) => c.id === activeCalendarId) ?? null,
+    [calendars, activeCalendarId]
+  );
+
+  // Visible date range for expanding recurring events (Monday-first)
+  const visibleInstances = useMemo(() => {
+    const filtered = events.filter((e) => !hiddenLabelIds.has(e.labelId));
+    let rangeStart: Date;
+    let rangeEnd: Date;
+    if (viewMode === 'month') {
+      rangeStart = startOfWeek(startOfMonth(currentDate), { weekStartsOn: 1 });
+      rangeEnd = endOfWeek(endOfMonth(currentDate), { weekStartsOn: 1 });
+    } else if (viewMode === 'week') {
+      rangeStart = startOfWeek(currentDate, { weekStartsOn: 1 });
+      rangeEnd = endOfWeek(currentDate, { weekStartsOn: 1 });
+    } else {
+      rangeStart = new Date(currentDate);
+      rangeStart.setHours(0, 0, 0, 0);
+      rangeEnd = new Date(currentDate);
+      rangeEnd.setHours(23, 59, 59, 999);
+    }
+    return expandEventsInRange(filtered, rangeStart, rangeEnd);
+  }, [events, hiddenLabelIds, viewMode, currentDate]);
+
+  // Upcoming 7 days (today through today + 6 days) for Sidebar
+  const upcomingInstances = useMemo(() => {
+    const filtered = events.filter((e) => !hiddenLabelIds.has(e.labelId));
+    const now = new Date();
+    const rangeStart = startOfDay(now);
+    const rangeEnd = endOfDay(addDays(now, 6));
+    return expandEventsInRange(filtered, rangeStart, rangeEnd);
+  }, [events, hiddenLabelIds]);
+
+  const uncheckedMemoCount = useMemo(
+    () => memos.filter((m) => !m.checked).length,
+    [memos]
+  );
+
+  if (!authReady) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-sm text-slate-400">
+        載入中...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen />;
+  }
+
+  const handleNavigate = (dir: -1 | 1) => {
+    if (viewMode === 'month') {
+      setCurrentDate((d) => (dir === 1 ? addMonths(d, 1) : subMonths(d, 1)));
+    } else if (viewMode === 'week') {
+      setCurrentDate((d) => (dir === 1 ? addWeeks(d, 1) : subWeeks(d, 1)));
+    } else {
+      setCurrentDate((d) => (dir === 1 ? addDays(d, 1) : subDays(d, 1)));
+    }
+  };
+
+  const handleToday = () => {
+    const now = new Date();
+    setCurrentDate(now);
+    setSelectedDate(now);
+  };
+
+  const openCreateModal = (date: Date, prefill = { title: '', description: '' }) => {
+    setEditingEvent(null);
+    setModalPrefill(prefill);
+    const d = new Date(date);
+    if (d.getHours() === 0 && d.getMinutes() === 0) {
+      d.setHours(9, 0, 0, 0);
+    }
+    setModalInitialDate(d);
+    setModalOpen(true);
+  };
+
+  const handleExportIcs = () => {
+    if (!activeCalendar) return;
+    const ics = exportEventsToIcs(activeCalendar.name, events);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeCalendar.name}-${format(new Date(), 'yyyyMMdd')}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`已匯出 ${events.length} 筆行程 (.ics)`);
+  };
+
+  const handleImportIcs = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeCalendarId) return;
+    try {
+      const text = await file.text();
+      const drafts = parseIcsEvents(text);
+      if (drafts.length === 0) {
+        showToast('找不到可匯入的行程項目');
+        return;
+      }
+      const defaultLabelId = labels[0]?.id ?? '';
+      for (const draft of drafts) {
+        await saveEvent(user, activeCalendarId, {
+          ...draft,
+          labelId: defaultLabelId,
+        });
+      }
+      showToast(`已成功匯入 ${drafts.length} 筆行程！`);
+    } catch {
+      showToast('匯入 .ics 失敗，請確認檔案格式');
+    }
+  };
+
+  const headerTitle =
+    viewMode === 'month'
+      ? format(currentDate, 'yyyy 年 M 月', { locale: zhTW })
+      : viewMode === 'week'
+        ? `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'M/d')} – ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'M/d')}`
+        : format(currentDate, 'yyyy/M/d (EEE)', { locale: zhTW });
+
+  return (
+    <div className="h-[100dvh] flex overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <Sidebar
+        user={user}
+        calendars={calendars}
+        activeCalendar={activeCalendar}
+        labels={labels}
+        hiddenLabelIds={hiddenLabelIds}
+        upcomingInstances={upcomingInstances}
+        desktopCollapsed={desktopSidebarCollapsed}
+        mobileOpen={mobileMenuOpen}
+        onToggleDesktopCollapse={() => setDesktopSidebarCollapsed((c) => !c)}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onSelectCalendar={setActiveCalendarId}
+        onCreateCalendar={async (name, color) => {
+          const id = await createCalendar(user, name, color);
+          setActiveCalendarId(id);
+          showToast(`已建立共享日曆「${name}」`);
+        }}
+        onUpdateCalendar={async (calendarId, name, color) => {
+          await updateCalendar(user, calendarId, name, color);
+          showToast(`已更新日曆「${name}」`);
+        }}
+        onDeleteCalendar={async (cal) => {
+          await deleteCalendar(user, cal);
+          showToast(`已刪除共享日曆「${cal.name}」`);
+        }}
+        onJoinCalendar={async (code) => {
+          const cal = await joinCalendarByInviteCode(user, code);
+          setActiveCalendarId(cal.id);
+          showToast(`已加入共享日曆「${cal.name}」`);
+        }}
+        onCreateLabel={async (name, color) => {
+          if (!activeCalendarId) return;
+          await createLabel(user, activeCalendarId, name, color);
+        }}
+        onUpdateLabel={async (labelId, name, color) => {
+          if (!activeCalendarId) return;
+          await updateLabel(user, activeCalendarId, labelId, name, color);
+          showToast(`已更新分類「${name}」`);
+        }}
+        onDeleteLabel={async (labelId) => {
+          if (!activeCalendarId) return;
+          await deleteLabel(user, activeCalendarId, labelId);
+          showToast('已刪除分類標籤');
+        }}
+        onToggleLabel={(labelId) => {
+          setHiddenLabelIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(labelId)) next.delete(labelId);
+            else next.add(labelId);
+            return next;
+          });
+        }}
+        onSelectUpcoming={(inst) => {
+          setCurrentDate(inst.start);
+          setSelectedDate(inst.start);
+          setActiveInstance(inst);
+        }}
+        onLogout={logoutUser}
+      />
+
+      {/* Main Content Area */}
+      <main className="flex-1 flex flex-col min-w-0 h-full relative">
+        {/* Print-only title */}
+        <div className="hidden print:block text-center font-bold text-lg py-2">
+          {activeCalendar?.name} — {headerTitle}
+        </div>
+
+        {/* Top Toolbar (2 clean rows on iPhone/mobile, 1 spacious row on iPad/desktop) */}
+        <header className="bg-white dark:bg-slate-900 border-b border-slate-300 dark:border-slate-700 px-3 sm:px-5 py-2 md:py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 shrink-0 no-print">
+          {/* Row 1 (mobile) / Left section (iPad & desktop) */}
+          <div className="flex items-center justify-between md:justify-start gap-1.5 sm:gap-2 min-w-0">
+            <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+              {desktopSidebarCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => setDesktopSidebarCollapsed(false)}
+                  title="展開左側欄"
+                  className="hidden lg:inline-flex p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <PanelLeftOpen className="w-5 h-5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="lg:hidden p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                aria-label="開啟側邊選單"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+
+              {/* Desktop/iPad Today + Prev/Next */}
+              <button
+                type="button"
+                onClick={handleToday}
+                className="hidden md:inline-flex px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                今天
+              </button>
+
+              <div className="hidden md:flex items-center">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate(-1)}
+                  className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  aria-label="上一頁"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate(1)}
+                  className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  aria-label="下一頁"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="min-w-0 relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickerYear(currentDate.getFullYear());
+                    setJumpDateInput(format(selectedDate, 'yyyy-MM-dd'));
+                    setDatePickerOpen((o) => !o);
+                  }}
+                  title="點擊快速切換年份與月份"
+                  className="flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base whitespace-nowrap">
+                    {headerTitle}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                      datePickerOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {datePickerOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setDatePickerOpen(false)}
+                    />
+                    <div className="absolute left-0 top-full mt-2 z-50 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 space-y-3">
+                      {/* Year switcher */}
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => setPickerYear((y) => y - 1)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          aria-label="前一年"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                          {pickerYear} 年
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPickerYear((y) => y + 1)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          aria-label="後一年"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {/* 12-month grid */}
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {Array.from({ length: 12 }, (_, mIdx) => {
+                          const isCurrent =
+                            pickerYear === currentDate.getFullYear() &&
+                            mIdx === currentDate.getMonth();
+                          return (
+                            <button
+                              key={mIdx}
+                              type="button"
+                              onClick={() => {
+                                const next = new Date(pickerYear, mIdx, 1);
+                                setCurrentDate(next);
+                                setSelectedDate(next);
+                                setDatePickerOpen(false);
+                              }}
+                              className={`py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                                isCurrent
+                                  ? 'bg-emerald-500 text-white shadow-xs'
+                                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              }`}
+                            >
+                              {mIdx + 1} 月
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Exact date jump (supports manual typing + Enter or button) */}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!jumpDateInput) return;
+                          const [y, m, d] = jumpDateInput.split('-').map(Number);
+                          if (!y || !m || !d) return;
+                          const next = new Date(y, m - 1, d);
+                          setCurrentDate(next);
+                          setSelectedDate(next);
+                          setDatePickerOpen(false);
+                        }}
+                        className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5"
+                      >
+                        <label className="block text-[11px] font-medium text-slate-400">
+                          或手動輸入指定日期（按 Enter 跳轉）
+                        </label>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="date"
+                            value={jumpDateInput}
+                            onChange={(e) => setJumpDateInput(e.target.value)}
+                            className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                          <button
+                            type="submit"
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                          >
+                            跳轉
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <span className="hidden 2xl:inline-block ml-2 text-[11px] text-slate-400">
+                提示：點兩下查看／編輯｜拖曳改期｜Ctrl+拖曳複製
+              </span>
+            </div>
+
+            {/* Mobile-only right action icons on Row 1 */}
+            <div className="flex md:hidden items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setKeepOpen(true)}
+                title="備忘／待辦清單 (Keep)"
+                className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <StickyNote className="w-4 h-4" />
+                {uncheckedMemoCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
+                    {uncheckedMemoCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDarkMode((d) => !d)}
+                title={darkMode ? '切換淺色模式' : '切換深色模式'}
+                className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                title="設定與工具"
+                className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                title="搜尋行程"
+                className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2 (mobile: Today + Prev/Next on left, Month/Week/Day on right) | Right section (iPad & desktop) */}
+          <div className="flex items-center justify-between md:justify-end gap-1.5 shrink-0">
+            {/* Mobile-only Today + Prev/Next */}
+            <div className="flex md:hidden items-center gap-1">
+              <button
+                type="button"
+                onClick={handleToday}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                今天
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate(-1)}
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="上一頁"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate(1)}
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="下一頁"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              {activeCalendar && (
+                <span className="text-[11px] text-slate-400 truncate max-w-[110px] ml-1">
+                  {activeCalendar.name}
+                </span>
+              )}
+            </div>
+
+            {/* View Mode Segmented Control */}
+            <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium shrink-0">
+              {(['month', 'week', 'day'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setViewMode(m)}
+                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                    viewMode === m
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {m === 'month' ? '月' : m === 'week' ? '週' : '日'}
+                </button>
+              ))}
+            </div>
+
+            {/* Hidden ICS file input (triggered from Settings modal) */}
+            <input
+              ref={icsInputRef}
+              type="file"
+              accept=".ics,text/calendar"
+              onChange={handleImportIcs}
+              className="hidden"
+            />
+
+            {/* iPad & Desktop action buttons */}
+            <div className="hidden md:flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setKeepOpen(true)}
+                title="備忘／待辦清單 (Keep)"
+                className="relative inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <StickyNote className="w-4 h-4 shrink-0" />
+                <span className="hidden xl:inline">備忘</span>
+                {uncheckedMemoCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
+                    {uncheckedMemoCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                title="列印 / 匯出 PDF"
+                className="inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Printer className="w-4 h-4 shrink-0" />
+                <span className="hidden xl:inline">列印</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDarkMode((d) => !d)}
+                title={darkMode ? '切換淺色模式' : '切換深色模式'}
+                className="inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {darkMode ? (
+                  <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+                ) : (
+                  <Moon className="w-4 h-4 shrink-0" />
+                )}
+                <span className="hidden xl:inline">{darkMode ? '淺色' : '深色'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                title="設定與工具（人事總處同步、邀請、匯入匯出）"
+                className="inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Settings className="w-4 h-4 shrink-0" />
+                <span className="hidden xl:inline">設定</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                title="搜尋行程"
+                className="inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Search className="w-4 h-4 shrink-0" />
+                <span className="hidden xl:inline">搜尋</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openCreateModal(selectedDate)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shadow-xs transition cursor-pointer ml-0.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>新增行程</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Calendar Body */}
+        <div className="flex-1 min-h-0">
+          <CalendarViews
+            key={dgpaVersion}
+            viewMode={viewMode}
+            currentDate={currentDate}
+            selectedDate={selectedDate}
+            instances={visibleInstances}
+            labels={labels}
+            printFestivalIcons={printFestivalIcons}
+            onSelectDate={(day) => {
+              setSelectedDate(day);
+              if (viewMode === 'day') setCurrentDate(day);
+            }}
+            onSelectInstance={(inst) => setActiveInstance(inst)}
+            onQuickCreate={(day) => openCreateModal(day)}
+            onMoveInstance={async (inst, targetDay, targetHour, isCopy = false) => {
+              if (!activeCalendarId) return;
+              const updated = computeRescheduledEvent(
+                inst.event,
+                inst.start,
+                targetDay,
+                targetHour
+              );
+              await saveEvent(
+                user,
+                activeCalendarId,
+                {
+                  title: inst.event.title,
+                  labelId: inst.event.labelId,
+                  description: inst.event.description,
+                  location: inst.event.location,
+                  allDay: inst.event.allDay,
+                  ...updated,
+                  rrule: isCopy ? null : updated.rrule,
+                },
+                isCopy ? undefined : inst.event.id
+              );
+              setSelectedDate(targetDay);
+              const dateLabel = format(targetDay, 'M/d');
+              const timeLabel =
+                typeof targetHour === 'number' && !inst.event.allDay
+                  ? ` ${String(targetHour).padStart(2, '0')}:${String(new Date(updated.startAt).getMinutes()).padStart(2, '0')}`
+                  : '';
+              showToast(
+                isCopy
+                  ? `已複製「${inst.event.title}」至 ${dateLabel}${timeLabel}`
+                  : `已將「${inst.event.title}」移至 ${dateLabel}${timeLabel}`
+              );
+            }}
+          />
+        </div>
+
+        {/* Mobile Floating Action Button (shown below md so iPhone always has it) */}
+        <button
+          type="button"
+          onClick={() => openCreateModal(selectedDate)}
+          aria-label="新增行程"
+          className="md:hidden fixed right-5 bottom-6 z-30 w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-lg shadow-emerald-300 dark:shadow-emerald-950 flex items-center justify-center transition cursor-pointer no-print"
+        >
+          <Plus className="w-6 h-6" />
+        </button>
+
+        {/* Toast Notification */}
+        {toast && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium px-4 py-2.5 rounded-full shadow-lg no-print">
+            {toast}
+          </div>
+        )}
+      </main>
+
+      {/* Keep Memos / Todos Drawer */}
+      {keepOpen && activeCalendarId && (
+        <KeepDrawer
+          memos={memos}
+          onClose={() => setKeepOpen(false)}
+          onAddMemo={async (title, notes) => {
+            await createMemo(user, activeCalendarId, title, notes);
+            showToast('已加入備忘清單');
+          }}
+          onToggleMemo={async (memoId, checked) => {
+            await toggleMemo(user, activeCalendarId, memoId, checked);
+          }}
+          onDeleteMemo={async (memoId) => {
+            await deleteMemo(user, activeCalendarId, memoId);
+          }}
+          onConvertToEvent={(memo) => {
+            setKeepOpen(false);
+            openCreateModal(selectedDate, {
+              title: memo.title,
+              description: memo.notes,
+            });
+          }}
+        />
+      )}
+
+      {/* Event Detail + TimeTree-style Comments Drawer */}
+      {activeInstance && activeCalendarId && (
+        <EventDetailDrawer
+          user={user}
+          instance={activeInstance}
+          label={labels.find((l) => l.id === activeInstance.event.labelId)}
+          onClose={() => setActiveInstance(null)}
+          onEdit={() => {
+            setEditingEvent(activeInstance.event);
+            setModalPrefill({ title: '', description: '' });
+            setModalInitialDate(new Date(activeInstance.event.startAt));
+            setModalOpen(true);
+          }}
+          onDelete={async () => {
+            await deleteEvent(user, activeCalendarId, activeInstance.event.id);
+            showToast('已刪除行程');
+          }}
+        />
+      )}
+
+      {/* Create / Edit Event Modal */}
+      {modalOpen && activeCalendarId && (
+        <EventModal
+          labels={labels}
+          initialDate={modalInitialDate}
+          editingEvent={editingEvent}
+          prefillTitle={modalPrefill.title}
+          prefillDescription={modalPrefill.description}
+          onClose={() => {
+            setModalOpen(false);
+            setEditingEvent(null);
+          }}
+          onSave={async (data, existingId) => {
+            await saveEvent(user, activeCalendarId, data, existingId);
+            showToast(existingId ? '已更新行程' : '已新增行程');
+          }}
+        />
+      )}
+
+      {/* Settings & Tools Modal */}
+      {settingsOpen && (
+        <SettingsModal
+          activeCalendar={activeCalendar}
+          theme={appTheme}
+          dgpaYear={viewedYear}
+          dgpaSyncedAt={dgpaSyncMeta.syncedAt}
+          dgpaSyncing={dgpaSyncing}
+          dgpaAutoSync={dgpaAutoSync}
+          printFestivalIcons={printFestivalIcons}
+          onClose={() => setSettingsOpen(false)}
+          onSelectTheme={(nextTheme) => {
+            setAppTheme(nextTheme);
+          }}
+          onSyncDgpa={handleManualDgpaSync}
+          onToggleDgpaAutoSync={(enabled) => {
+            setDgpaAutoSync(enabled);
+            setDgpaAutoSyncEnabled(enabled);
+            showToast(enabled ? '已開啟人事總處自動同步' : '已關閉自動同步（仍可手動同步）');
+          }}
+          onTogglePrintFestivalIcons={(enabled) => {
+            setPrintFestivalIcons(enabled);
+            localStorage.setItem('treecal_print_icons', String(enabled));
+          }}
+          onRegenerateInvite={async () => {
+            if (!activeCalendar) return;
+            await regenerateInviteCode(user, activeCalendar);
+            showToast('已重設邀請碼，舊連結已失效');
+          }}
+          onImportIcs={() => icsInputRef.current?.click()}
+          onExportIcs={handleExportIcs}
+        />
+      )}
+
+      {/* Search Modal */}
+      {searchOpen && (
+        <SearchModal
+          events={events}
+          labels={labels}
+          onClose={() => setSearchOpen(false)}
+          onSelectEvent={(ev) => {
+            const start = new Date(ev.startAt);
+            const end = new Date(ev.endAt);
+            setCurrentDate(start);
+            setSelectedDate(start);
+            setActiveInstance({
+              instanceId: `${ev.id}_${ev.startAt}`,
+              event: ev,
+              start,
+              end,
+              isRecurring: Boolean(ev.rrule),
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

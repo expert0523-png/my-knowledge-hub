@@ -1,0 +1,191 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
+  }
+}
+
+@keyframes festival-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(-3deg) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) rotate(3deg) scale(1.06);
+  }
+}
+
+.festival-icon-anim {
+  animation: festival-float 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festival-icon-anim {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   Theme: 經典商務藍 (Ocean / Google-Apple 風格)
+   ============================================================ */
+html[data-theme="ocean"]:not(.dark) body,
+html[data-theme="ocean"]:not(.dark) main {
+  background-color: #f8fafc;
+}
+
+html[data-theme="ocean"]:not(.dark) .bg-emerald-500 {
+  background-color: #2563eb;
+}
+
+html[data-theme="ocean"]:not(.dark) .hover\:bg-emerald-600:hover {
+  background-color: #1d4ed8;
+}
+
+html[data-theme="ocean"]:not(.dark) .bg-emerald-50 {
+  background-color: #eff6ff;
+}
+
+html[data-theme="ocean"]:not(.dark) .text-emerald-600,
+html[data-theme="ocean"]:not(.dark) .text-emerald-700,
+html[data-theme="ocean"]:not(.dark) .text-emerald-950 {
+  color: #1d4ed8;
+}
+
+html[data-theme="ocean"]:not(.dark) .ring-emerald-500 {
+  --tw-ring-color: #2563eb;
+}
+
+html.dark[data-theme="ocean"] .bg-emerald-500 {
+  background-color: #3b82f6;
+}
+
+html.dark[data-theme="ocean"] .ring-emerald-500 {
+  --tw-ring-color: #3b82f6;
+}
+
+/* ============================================================
+   Theme: 日系極簡 (Minimal / 無印紙感)
+   ============================================================ */
+html[data-theme="minimal"]:not(.dark) body,
+html[data-theme="minimal"]:not(.dark) main,
+html[data-theme="minimal"]:not(.dark) header,
+html[data-theme="minimal"]:not(.dark) aside > div {
+  background-color: #f7f6f2;
+  color: #292524;
+}
+
+html[data-theme="minimal"]:not(.dark) .bg-white {
+  background-color: #faf9f6;
+}
+
+html[data-theme="minimal"] .rounded-xl,
+html[data-theme="minimal"] .rounded-2xl,
+html[data-theme="minimal"] .rounded-3xl {
+  border-radius: 6px;
+}
+
+html[data-theme="minimal"]:not(.dark) .bg-emerald-500 {
+  background-color: #57534e;
+}
+
+html[data-theme="minimal"]:not(.dark) .bg-emerald-50 {
+  background-color: #e7e5e4;
+}
+
+html[data-theme="minimal"] .shadow-2xl,
+html[data-theme="minimal"] .shadow-lg,
+html[data-theme="minimal"] .shadow-xs {
+  box-shadow: none !important;
+  border: 1px solid #d6d3d1;
+}
+
+/* ============================================================
+   Theme: 柔和粉彩 (Pastel / 糖果手帳)
+   ============================================================ */
+html[data-theme="pastel"]:not(.dark) body,
+html[data-theme="pastel"]:not(.dark) main {
+  background: linear-gradient(135deg, #fdf4ff 0%, #fff1f2 50%, #f0f9ff 100%);
+}
+
+html[data-theme="pastel"]:not(.dark) header,
+html[data-theme="pastel"]:not(.dark) aside > div {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+html[data-theme="pastel"]:not(.dark) .bg-emerald-500 {
+  background-color: #a855f7;
+}
+
+html[data-theme="pastel"]:not(.dark) .bg-emerald-50 {
+  background-color: #f3e8ff;
+}
+
+html[data-theme="pastel"]:not(.dark) .text-emerald-600,
+html[data-theme="pastel"]:not(.dark) .text-emerald-700 {
+  color: #7e22ce;
+}
+
+html[data-theme="pastel"]:not(.dark) .ring-emerald-500 {
+  --tw-ring-color: #a855f7;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 6mm;
+  }
+
+  html,
+  body,
+  #root,
+  main,
+  .h-\[100dvh\],
+  .overflow-hidden {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .festival-icon-anim {
+    animation: none !important;
+  }
+
+  /* Fit entire month calendar cleanly onto 1 single landscape A4 page */
+  .cal-month-grid {
+    height: 174mm !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .cal-month-grid > div {
+    min-height: 0 !important;
+    padding: 3px 4px !important;
+    overflow: hidden !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

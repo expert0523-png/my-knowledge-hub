@@ -1,0 +1,309 @@
+import { useState, type FormEvent } from 'react';
+import { format } from 'date-fns';
+import { X } from 'lucide-react';
+import { buildRRuleString, parseRecurrencePreset } from '../lib/recurrence';
+import type {
+  CalendarEvent,
+  CalendarLabel,
+  RecurrencePreset,
+} from '../types/calendar';
+
+interface EventModalProps {
+  labels: CalendarLabel[];
+  initialDate: Date;
+  editingEvent: CalendarEvent | null;
+  prefillTitle?: string;
+  prefillDescription?: string;
+  onClose: () => void;
+  onSave: (
+    data: Omit<
+      CalendarEvent,
+      'id' | 'calendarId' | 'createdBy' | 'createdByName' | 'createdAt' | 'updatedAt'
+    >,
+    existingId?: string
+  ) => Promise<void>;
+}
+
+function toDateInput(d: Date): string {
+  return format(d, 'yyyy-MM-dd');
+}
+
+function toTimeInput(d: Date): string {
+  return format(d, 'HH:mm');
+}
+
+export function EventModal({
+  labels,
+  initialDate,
+  editingEvent,
+  prefillTitle = '',
+  prefillDescription = '',
+  onClose,
+  onSave,
+}: EventModalProps) {
+  const defaultStart = editingEvent ? new Date(editingEvent.startAt) : initialDate;
+  const defaultEnd = editingEvent
+    ? new Date(editingEvent.endAt)
+    : new Date(initialDate.getTime() + 60 * 60 * 1000);
+
+  const parsedRecurrence = parseRecurrencePreset(editingEvent?.rrule ?? null);
+
+  const [title, setTitle] = useState(editingEvent?.title ?? prefillTitle);
+  const [labelId, setLabelId] = useState(editingEvent?.labelId ?? labels[0]?.id ?? '');
+  const [allDay, setAllDay] = useState(editingEvent?.allDay ?? false);
+  const [startDate, setStartDate] = useState(toDateInput(defaultStart));
+  const [startTime, setStartTime] = useState(toTimeInput(defaultStart));
+  const [endDate, setEndDate] = useState(toDateInput(defaultEnd));
+  const [endTime, setEndTime] = useState(toTimeInput(defaultEnd));
+  const [recurrence, setRecurrence] = useState<RecurrencePreset>(parsedRecurrence.preset);
+  const [untilDate, setUntilDate] = useState(parsedRecurrence.until);
+  const [location, setLocation] = useState(editingEvent?.location ?? '');
+  const [description, setDescription] = useState(editingEvent?.description ?? prefillDescription);
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setSaving(true);
+    try {
+      const start = allDay
+        ? new Date(`${startDate}T00:00:00`)
+        : new Date(`${startDate}T${startTime}:00`);
+      let end = allDay
+        ? new Date(`${endDate}T23:59:59`)
+        : new Date(`${endDate}T${endTime}:00`);
+      if (end < start) {
+        end = new Date(start.getTime() + 60 * 60 * 1000);
+      }
+
+      const rrule = buildRRuleString(
+        recurrence,
+        start,
+        untilDate ? new Date(`${untilDate}T23:59:59`) : null
+      );
+
+      await onSave(
+        {
+          title: title.trim(),
+          labelId: labelId || labels[0]?.id || '',
+          allDay,
+          startAt: start.toISOString(),
+          endAt: end.toISOString(),
+          rrule,
+          location: location.trim(),
+          description: description.trim(),
+        },
+        editingEvent?.id
+      );
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+          <h2 className="font-bold text-slate-900 dark:text-slate-100">
+            {editingEvent ? '編輯行程' : '新增行程'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-5 space-y-4">
+          <div>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="行程標題（例如：家人聚餐、看牙醫）"
+              className="w-full text-base font-semibold border-b-2 border-slate-200 focus:border-emerald-500 pb-2 focus:outline-none"
+            />
+          </div>
+
+          {/* Color Label Picker */}
+          {labels.length > 0 && (
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-2">顏色分類</label>
+              <div className="flex flex-wrap gap-2">
+                {labels.map((lbl) => {
+                  const selected = lbl.id === labelId;
+                  return (
+                    <button
+                      key={lbl.id}
+                      type="button"
+                      onClick={() => setLabelId(lbl.id)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
+                        selected
+                          ? 'text-white border-transparent shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                      style={selected ? { backgroundColor: lbl.color } : undefined}
+                    >
+                      {!selected && (
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: lbl.color }}
+                        />
+                      )}
+                      {lbl.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* All-day toggle */}
+          <label className="flex items-center justify-between py-1 cursor-pointer">
+            <span className="text-sm font-medium text-slate-700">全天活動</span>
+            <input
+              type="checkbox"
+              checked={allDay}
+              onChange={(e) => setAllDay(e.target.checked)}
+              className="w-4 h-4 accent-emerald-500 rounded"
+            />
+          </label>
+
+          {/* Start / End (stacked rows so zh-TW AM/PM time inputs never overlap) */}
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1">開始</label>
+              <div className="flex gap-2">
+                <input
+                  type="date"
+                  required
+                  value={startDate}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    if (e.target.value > endDate) setEndDate(e.target.value);
+                  }}
+                  className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                {!allDay && (
+                  <input
+                    type="time"
+                    required
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="w-36 sm:w-40 shrink-0 rounded-xl border border-slate-200 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1">結束</label>
+              <div className="flex gap-2">
+                <input
+                  type="date"
+                  required
+                  value={endDate}
+                  min={startDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                {!allDay && (
+                  <input
+                    type="time"
+                    required
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="w-36 sm:w-40 shrink-0 rounded-xl border border-slate-200 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Recurrence */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1">重複頻率</label>
+              <select
+                value={recurrence}
+                onChange={(e) => setRecurrence(e.target.value as RecurrencePreset)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="none">不重複</option>
+                <option value="daily">每天重複</option>
+                <option value="weekly">每週重複</option>
+                <option value="monthly">每月重複</option>
+                <option value="yearly">每年重複</option>
+              </select>
+            </div>
+            {recurrence !== 'none' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">
+                  重複截止日（選填）
+                </label>
+                <input
+                  type="date"
+                  value={untilDate}
+                  min={startDate}
+                  onChange={(e) => setUntilDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Location */}
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">地點（選填）</label>
+            <input
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="輸入地址或餐廳名稱"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">備忘說明（選填）</label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="補充細節、要帶的東西或連結..."
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 safe-bottom">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition cursor-pointer disabled:opacity-50"
+            >
+              {saving ? '儲存中...' : editingEvent ? '儲存修改' : '建立行程'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
