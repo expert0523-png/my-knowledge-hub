@@ -497,12 +497,7 @@ export function App() {
         onOpenSettings={() => setSettingsOpen(true)}
         onSelectCalendar={(calId) => {
           setActiveCalendarId(calId);
-          setVisibleCalendarIds((prev) => {
-            if (prev.has(calId)) return prev;
-            const next = new Set(prev);
-            next.add(calId);
-            return next;
-          });
+          setVisibleCalendarIds(new Set([calId]));
         }}
         onToggleCalendarVisible={(calId) => {
           setVisibleCalendarIds((prev) => {
