@@ -21,6 +21,18 @@
   }
 }
 
+.event-soft-pill {
+  background-color: var(--ev-bg-light);
+  color: var(--ev-fg-light);
+  border-left: 3px solid var(--ev-accent);
+}
+
+.dark .event-soft-pill {
+  background-color: var(--ev-bg-dark);
+  color: #f1f5f9;
+  border-left: 3px solid var(--ev-accent);
+}
+
 @keyframes festival-float {
   0%, 100% {
     transform: translateY(0px) rotate(-3deg) scale(1);

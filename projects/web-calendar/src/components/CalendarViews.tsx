@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type DragEvent } from 'react';
 import {
   addDays,
   differenceInCalendarDays,
@@ -62,6 +62,36 @@ function getLabelColor(labels: CalendarLabel[], labelId: string): string {
 
 function getLabelName(labels: CalendarLabel[], labelId: string): string {
   return labels.find((l) => l.id === labelId)?.name ?? '行程';
+}
+
+const DARK_TEXT_BY_HEX: Record<string, string> = {
+  '#10b981': '#065f46', // Emerald -> deep green
+  '#3b82f6': '#1e40af', // Blue -> deep blue
+  '#f59e0b': '#92400e', // Amber -> deep brown-amber
+  '#f43f5e': '#9f1239', // Rose -> deep rose
+  '#8b5cf6': '#5b21b6', // Violet -> deep purple
+  '#06b6d4': '#155e75', // Cyan -> deep teal
+  '#ec4899': '#9d174d', // Pink -> deep pink
+  '#64748b': '#334155', // Slate -> deep slate
+};
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(16, 185, 129, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function getSoftPillStyle(hex: string): CSSProperties {
+  const key = hex.toLowerCase();
+  return {
+    '--ev-accent': hex,
+    '--ev-bg-light': hexToRgba(hex, 0.14),
+    '--ev-bg-dark': hexToRgba(hex, 0.28),
+    '--ev-fg-light': DARK_TEXT_BY_HEX[key] ?? '#1e293b',
+  } as CSSProperties;
 }
 
 export function CalendarViews({
@@ -278,27 +308,30 @@ export function CalendarViews({
                             e.stopPropagation();
                             onSelectInstance(inst);
                           }}
-                          className={`${overflowHiddenOnScreen} w-full text-left px-2 py-1 print:px-1 print:py-0.5 rounded-md text-xs print:text-[10px] font-medium text-white truncate items-center gap-1 hover:brightness-95 transition cursor-grab active:cursor-grabbing ${
+                          className={`event-soft-pill ${overflowHiddenOnScreen} w-full text-left px-1.5 py-1 print:px-1 print:py-0.5 rounded-md text-xs print:text-[10px] font-medium truncate items-center gap-1 hover:brightness-95 transition cursor-grab active:cursor-grabbing ${
                             draggingInstance?.instanceId === inst.instanceId ? 'opacity-50' : ''
                           } ${
                             focusedInstanceId === inst.instanceId
-                              ? 'relative z-10 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 shadow-md brightness-110 font-bold'
+                              ? 'relative z-10 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 shadow-md font-bold'
                               : ''
                           }`}
-                          style={{ backgroundColor: color }}
+                          style={getSoftPillStyle(color)}
                         >
                           {multiBadge && (
-                            <span className="bg-black/25 px-1 rounded text-[11px] print:text-[9px] font-bold shrink-0">
+                            <span
+                              className="px-1 rounded text-[10px] print:text-[9px] font-bold text-white shrink-0"
+                              style={{ backgroundColor: color }}
+                            >
                               {multiBadge}
                             </span>
                           )}
                           {!inst.event.allDay && (
-                            <span className="opacity-90 shrink-0">
+                            <span className="opacity-80 font-semibold shrink-0">
                               {format(inst.start, 'HH:mm')}
                             </span>
                           )}
                           <span className="truncate">{inst.event.title}</span>
-                          {inst.isRecurring && <Repeat className="w-3 h-3 shrink-0 opacity-85" />}
+                          {inst.isRecurring && <Repeat className="w-3 h-3 shrink-0 opacity-75" />}
                         </button>
                       );
                     })}
@@ -605,6 +638,7 @@ export function CalendarViews({
                     className="p-1 border-l border-slate-100 dark:border-slate-800 space-y-1 min-h-[34px]"
                   >
                     {allDayEvents.map((inst) => {
+                      const color = getLabelColor(labels, inst.event.labelId);
                       const multiBadge = getMultiDayBadge(inst, day);
                       return (
                         <button
@@ -620,15 +654,18 @@ export function CalendarViews({
                             e.stopPropagation();
                             onSelectInstance(inst);
                           }}
-                          className={`w-full text-left px-1.5 py-0.5 rounded text-[11px] text-white font-medium truncate flex items-center gap-1 cursor-pointer ${
+                          className={`event-soft-pill w-full text-left px-1.5 py-0.5 rounded text-[11px] font-medium truncate flex items-center gap-1 cursor-pointer ${
                             focusedInstanceId === inst.instanceId
-                              ? 'relative z-10 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 shadow-md brightness-110 font-bold'
+                              ? 'relative z-10 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 shadow-md font-bold'
                               : ''
                           }`}
-                          style={{ backgroundColor: getLabelColor(labels, inst.event.labelId) }}
+                          style={getSoftPillStyle(color)}
                         >
                           {multiBadge && (
-                            <span className="bg-black/25 px-1 rounded text-[10px] font-bold shrink-0">
+                            <span
+                              className="px-1 rounded text-[10px] font-bold text-white shrink-0"
+                              style={{ backgroundColor: color }}
+                            >
                               {multiBadge}
                             </span>
                           )}
@@ -686,35 +723,38 @@ export function CalendarViews({
                               : 'hover:bg-emerald-50/30 dark:hover:bg-slate-800/50'
                         }`}
                       >
-                        {slotEvents.map((inst) => (
-                          <button
-                            key={inst.instanceId}
-                            type="button"
-                            draggable
-                            title="點兩下查看／編輯｜拖曳改期｜按住 Ctrl 拖曳可複製"
-                            onDragStart={(e) => handleDragStart(e, inst)}
-                            onDragEnd={handleDragEnd}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setFocusedInstanceId(inst.instanceId);
-                              onSelectDate(day);
-                            }}
-                            onDoubleClick={(e) => {
-                              e.stopPropagation();
-                              onSelectInstance(inst);
-                            }}
-                            className={`w-full text-left px-1.5 py-1 rounded-md text-[11px] text-white font-medium truncate shadow-xs cursor-grab active:cursor-grabbing ${
-                              draggingInstance?.instanceId === inst.instanceId ? 'opacity-50' : ''
-                            } ${
-                              focusedInstanceId === inst.instanceId
-                                ? 'relative z-10 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 shadow-md brightness-110 font-bold'
-                                : ''
-                            }`}
-                            style={{ backgroundColor: getLabelColor(labels, inst.event.labelId) }}
-                          >
-                            {format(inst.start, 'HH:mm')} {inst.event.title}
-                          </button>
-                        ))}
+                        {slotEvents.map((inst) => {
+                          const color = getLabelColor(labels, inst.event.labelId);
+                          return (
+                            <button
+                              key={inst.instanceId}
+                              type="button"
+                              draggable
+                              title="點兩下查看／編輯｜拖曳改期｜按住 Ctrl 拖曳可複製"
+                              onDragStart={(e) => handleDragStart(e, inst)}
+                              onDragEnd={handleDragEnd}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setFocusedInstanceId(inst.instanceId);
+                                onSelectDate(day);
+                              }}
+                              onDoubleClick={(e) => {
+                                e.stopPropagation();
+                                onSelectInstance(inst);
+                              }}
+                              className={`event-soft-pill w-full text-left px-1.5 py-1 rounded-md text-[11px] font-medium truncate cursor-grab active:cursor-grabbing ${
+                                draggingInstance?.instanceId === inst.instanceId ? 'opacity-50' : ''
+                              } ${
+                                focusedInstanceId === inst.instanceId
+                                  ? 'relative z-10 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 shadow-md font-bold'
+                                  : ''
+                              }`}
+                              style={getSoftPillStyle(color)}
+                            >
+                              {format(inst.start, 'HH:mm')} {inst.event.title}
+                            </button>
+                          );
+                        })}
                       </div>
                     );
                   })}
@@ -918,14 +958,14 @@ export function CalendarViews({
                         e.stopPropagation();
                         onSelectInstance(inst);
                       }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-white shadow-xs flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing ${
+                      className={`event-soft-pill w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing ${
                         draggingInstance?.instanceId === inst.instanceId ? 'opacity-50' : ''
                       } ${
                         focusedInstanceId === inst.instanceId
-                          ? 'relative z-10 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 shadow-md brightness-110 font-bold'
+                          ? 'relative z-10 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 shadow-md font-bold'
                           : ''
                       }`}
-                      style={{ backgroundColor: color }}
+                      style={getSoftPillStyle(color)}
                     >
                       <div className="min-w-0">
                         <p className="font-semibold text-sm truncate">{inst.event.title}</p>
