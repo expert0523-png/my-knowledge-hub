@@ -15,6 +15,7 @@
 | [🐧 Xubuntu 安裝與遷移 Antigravity CLI 完整筆記](topics/xubuntu-agy-installation-guide.md) | Linux 與開發環境 | 將 Snap 版 agy 遷移至官方獨立版、Remote Control vs Remote Agents 比較與排錯指南 |
 | [🛡️ Fortinet 鐵三角觀念轉換與實戰查修全集](topics/fortinet-security-fabric-guide.md) | 企業網路與資安 | CCNA 無痛銜接 FortiGate/FortiSwitch/FortiAP、FG-201F HA + 448E MCLAG 與 SSL VPN 排錯手冊 |
 | [🔗 FortiSwitch MCLAG 完整實戰手冊](topics/fortiswitch-mclag-architecture-setup-troubleshooting.md) | 企業網路與資安 | MCLAG/ICL/ICCP 核心原理、Two-Tier 從無到有建置 SOP、雙網卡伺服器接入與 5 大踩坑排解 |
+| [✨ Antigravity 完整使用教學與靈感手冊](topics/antigravity-usage-guide.md) | AI 工具與工作流 | 四層心法、Slash Commands 決策流程、Rules/Skills/MCP/Hooks 客製化系統與 20 個實戰點子 |
 
 ---
 
