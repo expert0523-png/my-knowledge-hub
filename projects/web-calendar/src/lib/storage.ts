@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -1128,4 +1129,27 @@ export async function logActivity(
   } catch (err) {
     console.warn('logActivity skipped:', err);
   }
+}
+
+export async function clearActivities(
+  user: UserProfile,
+  calendarIds: string[]
+): Promise<void> {
+  if (calendarIds.length === 0) return;
+
+  if (isFirebaseConfigured && db) {
+    const firestore = db;
+    await Promise.all(
+      calendarIds.map(async (calId) => {
+        const snap = await getDocs(collection(firestore, 'calendars', calId, 'activities'));
+        await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+      })
+    );
+    return;
+  }
+
+  const calSet = new Set(calendarIds);
+  const state = loadDemoState(user);
+  state.activities = (state.activities ?? []).filter((a) => !calSet.has(a.calendarId));
+  saveDemoState(state);
 }

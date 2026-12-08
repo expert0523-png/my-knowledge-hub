@@ -49,6 +49,7 @@ import {
 } from './lib/taiwanCalendar';
 import {
   addEventExdate,
+  clearActivities,
   createCalendar,
   createLabel,
   createMemo,
@@ -1197,6 +1198,10 @@ export function App() {
               }
             }
             setActivityOpen(false);
+          }}
+          onClearAll={async () => {
+            await clearActivities(user, Array.from(visibleCalendarIds));
+            showToast('已清除動態紀錄');
           }}
         />
       )}

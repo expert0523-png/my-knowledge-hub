@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import {
@@ -17,6 +18,7 @@ interface ActivityDrawerProps {
   calendars: SharedCalendar[];
   onClose: () => void;
   onJumpToActivity: (item: ActivityItem) => void;
+  onClearAll: () => Promise<void>;
 }
 
 const ACTION_META: Record<
@@ -69,8 +71,21 @@ export function ActivityDrawer({
   calendars,
   onClose,
   onJumpToActivity,
+  onClearAll,
 }: ActivityDrawerProps) {
+  const [clearing, setClearing] = useState(false);
   const calMap = new Map(calendars.map((c) => [c.id, c]));
+
+  const handleClear = async () => {
+    if (clearing || activities.length === 0) return;
+    if (!window.confirm('確定要清除目前顯示日曆的所有異動動態紀錄嗎？')) return;
+    setClearing(true);
+    try {
+      await onClearAll();
+    } finally {
+      setClearing(false);
+    }
+  };
 
   return (
     <div
@@ -95,13 +110,27 @@ export function ActivityDrawer({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {activities.length > 0 && (
+              <button
+                type="button"
+                disabled={clearing}
+                onClick={handleClear}
+                title="清除動態紀錄"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{clearing ? '清除中...' : '清除'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Feed list */}
