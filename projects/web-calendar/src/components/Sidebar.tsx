@@ -89,6 +89,8 @@ export function Sidebar({
   const [showNewCal, setShowNewCal] = useState(false);
   const [newCalName, setNewCalName] = useState('');
   const [newCalColor, setNewCalColor] = useState(PRESET_COLORS[0]);
+  const [creatingCal, setCreatingCal] = useState(false);
+  const [createCalError, setCreateCalError] = useState('');
 
   const [showJoinCal, setShowJoinCal] = useState(false);
   const [inviteInput, setInviteInput] = useState('');
@@ -108,10 +110,18 @@ export function Sidebar({
 
   const handleCreateCalSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!newCalName.trim()) return;
-    await onCreateCalendar(newCalName, newCalColor);
-    setNewCalName('');
-    setShowNewCal(false);
+    if (!newCalName.trim() || creatingCal) return;
+    setCreateCalError('');
+    setCreatingCal(true);
+    try {
+      await onCreateCalendar(newCalName, newCalColor);
+      setNewCalName('');
+      setShowNewCal(false);
+    } catch (err) {
+      setCreateCalError(err instanceof Error ? err.message : '建立失敗，請稍後再試');
+    } finally {
+      setCreatingCal(false);
+    }
   };
 
   const handleJoinSubmit = async (e: FormEvent) => {
@@ -240,19 +250,27 @@ export function Sidebar({
                       />
                     ))}
                   </div>
+                  {createCalError && (
+                    <p className="text-[11px] text-rose-600">{createCalError}</p>
+                  )}
                   <div className="flex justify-end gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setShowNewCal(false)}
-                      className="px-2.5 py-1 text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg cursor-pointer"
+                      disabled={creatingCal}
+                      onClick={() => {
+                        setCreateCalError('');
+                        setShowNewCal(false);
+                      }}
+                      className="px-2.5 py-1 text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg cursor-pointer disabled:opacity-50"
                     >
                       取消
                     </button>
                     <button
                       type="submit"
-                      className="px-2.5 py-1 text-xs bg-emerald-500 text-white font-medium rounded-lg hover:bg-emerald-600 cursor-pointer"
+                      disabled={creatingCal}
+                      className="px-2.5 py-1 text-xs bg-emerald-500 text-white font-medium rounded-lg hover:bg-emerald-600 cursor-pointer disabled:opacity-50"
                     >
-                      建立
+                      {creatingCal ? '建立中...' : '建立'}
                     </button>
                   </div>
                 </form>

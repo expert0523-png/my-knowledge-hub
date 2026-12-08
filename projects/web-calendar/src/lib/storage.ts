@@ -420,17 +420,20 @@ export async function createCalendar(
 
   if (isFirebaseConfigured && db) {
     const ref = await addDoc(collection(db, 'calendars'), payload);
-    await setDoc(doc(db, 'invites', inviteCode), {
-      calendarId: ref.id,
-      createdBy: user.uid,
-    });
-    for (const lbl of defaultLabels) {
-      await addDoc(collection(db, 'calendars', ref.id, 'labels'), {
+    const firestore = db;
+    await Promise.all([
+      setDoc(doc(firestore, 'invites', inviteCode), {
         calendarId: ref.id,
-        name: lbl.name,
-        color: lbl.color,
-      });
-    }
+        createdBy: user.uid,
+      }),
+      ...defaultLabels.map((lbl) =>
+        addDoc(collection(firestore, 'calendars', ref.id, 'labels'), {
+          calendarId: ref.id,
+          name: lbl.name,
+          color: lbl.color,
+        })
+      ),
+    ]);
     return ref.id;
   }
 
@@ -616,9 +619,15 @@ export function subscribeLabels(
 ): () => void {
   if (isFirebaseConfigured && db) {
     const ref = collection(db, 'calendars', calendarId, 'labels');
-    return onSnapshot(ref, (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CalendarLabel, 'id'>) })));
-    });
+    return onSnapshot(
+      ref,
+      (snap) => {
+        callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CalendarLabel, 'id'>) })));
+      },
+      (err) => {
+        console.warn('subscribeLabels error:', err.message);
+      }
+    );
   }
 
   const emit = () => {
@@ -699,9 +708,15 @@ export function subscribeEvents(
 ): () => void {
   if (isFirebaseConfigured && db) {
     const ref = collection(db, 'calendars', calendarId, 'events');
-    return onSnapshot(ref, (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CalendarEvent, 'id'>) })));
-    });
+    return onSnapshot(
+      ref,
+      (snap) => {
+        callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CalendarEvent, 'id'>) })));
+      },
+      (err) => {
+        console.warn('subscribeEvents error:', err.message);
+      }
+    );
   }
 
   const emit = () => {
@@ -876,9 +891,15 @@ export function subscribeMemos(
       collection(db, 'calendars', calendarId, 'memos'),
       orderBy('createdAt', 'desc')
     );
-    return onSnapshot(q, (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CalendarMemo, 'id'>) })));
-    });
+    return onSnapshot(
+      q,
+      (snap) => {
+        callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CalendarMemo, 'id'>) })));
+      },
+      (err) => {
+        console.warn('subscribeMemos error:', err.message);
+      }
+    );
   }
 
   const emit = () => {
