@@ -223,7 +223,7 @@ export function CalendarViews({
                     if (dropTargetKey === dayKey) setDropTargetKey(null);
                   }}
                   onDrop={(e) => handleDropOnTarget(e, day)}
-                  className={`relative p-1 sm:p-1.5 min-h-[58px] lg:min-h-[104px] flex flex-col cursor-pointer transition ${
+                  className={`relative p-1 sm:p-1.5 min-h-[58px] lg:min-h-0 overflow-hidden flex flex-col cursor-pointer transition ${
                     isDropHover
                       ? 'ring-2 ring-inset ring-emerald-500 bg-emerald-100/70 dark:bg-emerald-900/40'
                       : today
@@ -237,10 +237,10 @@ export function CalendarViews({
                             : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                   } ${selected && !isDropHover ? 'ring-2 ring-inset ring-emerald-500' : ''}`}
                 >
-                  <div className="flex items-start justify-between gap-1.5 mb-1">
+                  <div className="flex items-start justify-between gap-1.5 mb-0.5 xl:mb-1 shrink-0">
                     <div className="flex items-center gap-1 shrink-0">
                       <span
-                        className={`inline-flex items-center justify-center w-7 h-7 text-sm rounded-full font-semibold shrink-0 ${
+                        className={`inline-flex items-center justify-center w-6 h-6 xl:w-7 xl:h-7 text-xs xl:text-sm rounded-full font-semibold shrink-0 ${
                           today
                             ? 'bg-emerald-500 text-white font-bold'
                             : meta.isHoliday
@@ -307,11 +307,17 @@ export function CalendarViews({
                   </div>
 
                   {/* Desktop event pills (above watermark festival icon; prints ALL events inside cell) */}
-                  <div className="relative z-10 hidden lg:flex print:flex flex-col gap-1 p-0.5">
+                  <div className="relative z-10 hidden lg:flex print:flex flex-col gap-0.5 xl:gap-1 p-0.5 flex-1 min-h-0 overflow-hidden">
                     {dayInstances.map((inst, idx) => {
                       const color = getLabelColor(labels, inst.event.labelId);
                       const multiBadge = getMultiDayBadge(inst, day);
-                      const overflowHiddenOnScreen = idx >= 3 ? 'hidden print:flex' : 'flex';
+                      // When 4+ events exist, show 2 pills on iPad (lg) and 3 pills on desktop (xl) so the overflow button never clips
+                      const overflowHiddenOnScreen =
+                        idx >= 3
+                          ? 'hidden print:flex'
+                          : idx === 2 && dayInstances.length > 3
+                            ? 'hidden xl:flex print:flex'
+                            : 'flex';
                       return (
                         <button
                           key={inst.instanceId}
@@ -329,7 +335,7 @@ export function CalendarViews({
                             e.stopPropagation();
                             onSelectInstance(inst);
                           }}
-                          className={`event-soft-pill ${overflowHiddenOnScreen} w-full text-left px-1.5 py-1 print:px-1 print:py-0.5 rounded-md text-xs print:text-[10px] font-medium truncate items-center gap-1 hover:brightness-95 transition cursor-grab active:cursor-grabbing ${
+                          className={`event-soft-pill ${overflowHiddenOnScreen} w-full text-left px-1.5 py-0.5 xl:py-1 print:px-1 print:py-0.5 rounded-md text-[11px] xl:text-xs leading-tight print:text-[10px] font-medium truncate items-center gap-1 hover:brightness-95 transition cursor-grab active:cursor-grabbing shrink-0 ${
                             draggingInstance?.instanceId === inst.instanceId ? 'opacity-50' : ''
                           } ${
                             focusedInstanceId === inst.instanceId
@@ -363,9 +369,10 @@ export function CalendarViews({
                           e.stopPropagation();
                           setExpandedDay(day);
                         }}
-                        className="print:hidden w-full text-left text-xs text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 px-1.5 py-0.5 rounded font-semibold transition cursor-pointer"
+                        className="print:hidden w-full text-left text-[11px] xl:text-xs text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 px-1.5 py-0.5 rounded font-semibold transition cursor-pointer whitespace-nowrap truncate shrink-0"
                       >
-                        還有 {dayInstances.length - 3} 筆...（點此展開）
+                        <span className="xl:hidden">還有 {dayInstances.length - 2} 筆…</span>
+                        <span className="hidden xl:inline">還有 {dayInstances.length - 3} 筆…（點此展開）</span>
                       </button>
                     )}
                   </div>
