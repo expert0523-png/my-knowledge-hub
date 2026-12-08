@@ -1,3 +1,10 @@
+---
+title: HPE SimpliVity 叢集（4 節點）關機與開機完整作業程序
+date: 2026-11-10
+category: 企業網路與機房維運
+tags: [HPE, SimpliVity, HCI, SOP, 機房維運]
+---
+
 # 📋 HPE SimpliVity 叢集（4 節點）關機與開機完整作業程序（外部獨立 Arbiter 實戰版）
 
 > 本文件為機房維護、停復電保養與重大事件切換時之標準作業程序（SOP）。針對採用**外部獨立實體主機作為 Arbiter 與 DC** 之 4 節點 HPE SimpliVity 叢集環境編寫。

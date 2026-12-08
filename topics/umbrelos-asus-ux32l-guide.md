@@ -1,3 +1,10 @@
+---
+title: umbrelOS 完整指南：ASUS UX32L 實戰版
+date: 2026-11-08
+category: 家用伺服器與 Linux
+tags: [umbrelOS, Homelab, ASUS-UX32L, Self-Hosted]
+---
+
 # 🚀 umbrelOS 完整指南：打造個人家庭伺服器（ASUS UX32L 實戰版）
 
 ---

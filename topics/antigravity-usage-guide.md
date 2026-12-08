@@ -1,3 +1,10 @@
+---
+title: Antigravity 完整使用教學與靈感手冊
+date: 2026-12-08
+category: AI 工具與工作流
+tags: [Antigravity, AGY, AI, Workflow, Skills, Rules, MCP]
+---
+
 # Antigravity 完整使用教學與靈感手冊
 
 > [!TIP]

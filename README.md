@@ -1,21 +1,37 @@
 # 📚 個人知識庫與資料整理中心 (Knowledge Hub)
 
-歡迎！這個空間專門用來存放感興趣的主題、架構研究、自動化腳本與機房維運 SOP。
+歡迎！這裡用來系統化整理我的技術研究筆記、AI 工作流手冊、企業網路／機房維運 SOP，以及自建的實用網頁工具專案。
+
+> 目前收錄：**8 篇主題筆記**（`topics/`）｜**1 個自建專案**（`projects/`）
 
 ---
 
-## 📁 主題筆記索引 (`topics/`)
+## 🤖 AI 工具與前沿架構
 
-| 主題 / 文件名稱 | 分類 | 說明 |
-| :--- | :--- | :--- |
-| [🚀 umbrelOS 完整指南：ASUS UX32L 實戰版](topics/umbrelos-asus-ux32l-guide.md) | 家用伺服器 | 舊筆電活化為個人雲端家庭伺服器之安裝、BIOS、必備設定與 App 推薦 |
-| [📋 HPE SimpliVity 叢集關開機 SOP](topics/hpe-simplivity-4node-shutdown-startup-sop.md) | 企業機房維運 | 4 節點 + 外部獨立 Arbiter/DC 環境之停復電安全關機與依序開機標準程序 |
-| [🪟 Windows 11 KB5132061 與資安維運筆記](topics/windows-11-2026-11-kb5132061-ops-notes.md) | 系統與資安更新 | 2026年11月更新、SMBv1/NTLM 斷線急救、已知 5 大災情、跳過更新技巧與同月資安清單 |
-| [🚀 Google Gemini 4 與 Decision 1 全解析報告](topics/google-gemini-4-and-decision-1-deep-dive.md) | AI 前沿與架構 | Gemini 4 化學元素命名、Hydrogen/Argon/Carbon 規格與非生成式 Decision 1 實戰架構 |
-| [🐧 Xubuntu 安裝與遷移 Antigravity CLI 完整筆記](topics/xubuntu-agy-installation-guide.md) | Linux 與開發環境 | 將 Snap 版 agy 遷移至官方獨立版、Remote Control vs Remote Agents 比較與排錯指南 |
-| [🛡️ Fortinet 鐵三角觀念轉換與實戰查修全集](topics/fortinet-security-fabric-guide.md) | 企業網路與資安 | CCNA 無痛銜接 FortiGate/FortiSwitch/FortiAP、FG-201F HA + 448E MCLAG 與 SSL VPN 排錯手冊 |
-| [🔗 FortiSwitch MCLAG 完整實戰手冊](topics/fortiswitch-mclag-architecture-setup-troubleshooting.md) | 企業網路與資安 | MCLAG/ICL/ICCP 核心原理、Two-Tier 從無到有建置 SOP、雙網卡伺服器接入與 5 大踩坑排解 |
-| [✨ Antigravity 完整使用教學與靈感手冊](topics/antigravity-usage-guide.md) | AI 工具與工作流 | 四層心法、Slash Commands 決策流程、Rules/Skills/MCP/Hooks 客製化系統與 20 個實戰點子 |
+| 文件名稱 | 日期 | 重點摘要 |
+| :--- | :---: | :--- |
+| [✨ Antigravity 完整使用教學與靈感手冊](topics/antigravity-usage-guide.md) | 2026-12-08 | 四層使用心法、Slash Commands 決策流程、Rules/Skills/MCP/Hooks 客製化系統與 20 個實戰點子 |
+| [🐧 Xubuntu 安裝與遷移 Antigravity CLI 完整筆記](topics/xubuntu-agy-installation-guide.md) | 2026-11-24 | 將 Snap 版 `agy` 遷移至官方獨立版、Remote Control vs Remote Agents 比較與排錯指南 |
+| [🚀 Google Gemini 4 與 Decision 1 全解析報告](topics/google-gemini-4-and-decision-1-deep-dive.md) | 2026-11-13 | Gemini 4 化學元素命名、Hydrogen/Argon/Carbon 規格與非生成式 Decision 1 實戰架構 |
+
+---
+
+## 🛡️ 企業網路、資安與機房維運
+
+| 文件名稱 | 日期 | 重點摘要 |
+| :--- | :---: | :--- |
+| [🛡️ Fortinet 鐵三角觀念轉換與實戰查修全集](topics/fortinet-security-fabric-guide.md) | 2026-11-24 | CCNA 無痛銜接 FortiGate/FortiSwitch/FortiAP、FG-201F HA + 448E MCLAG 與 SSL VPN 排錯手冊 |
+| [🔗 FortiSwitch MCLAG 完整實戰手冊](topics/fortiswitch-mclag-architecture-setup-troubleshooting.md) | 2026-11-24 | MCLAG/ICL/ICCP 核心原理、Two-Tier 從無到有建置 SOP、雙網卡伺服器接入與 5 大踩坑排解 |
+| [🪟 Windows 11 KB5132061 與資安維運筆記](topics/windows-11-2026-11-kb5132061-ops-notes.md) | 2026-11-12 | 2026 年 11 月更新、SMBv1/NTLM 斷線急救、已知 5 大災情、跳過更新技巧與同月資安清單 |
+| [📋 HPE SimpliVity 叢集關開機 SOP](topics/hpe-simplivity-4node-shutdown-startup-sop.md) | 2026-11-10 | 4 節點 + 外部獨立 Arbiter/DC 環境之停復電安全關機與依序開機標準程序 |
+
+---
+
+## 🏠 家用伺服器與個人環境
+
+| 文件名稱 | 日期 | 重點摘要 |
+| :--- | :---: | :--- |
+| [🚀 umbrelOS 完整指南：ASUS UX32L 實戰版](topics/umbrelos-asus-ux32l-guide.md) | 2026-11-08 | 舊筆電活化為個人雲端家庭伺服器之安裝、BIOS、必備設定與 App 推薦 |
 
 ---
 
@@ -23,12 +39,17 @@
 
 | 專案名稱 | 技術棧 | 說明 |
 | :--- | :--- | :--- |
-| [📅 TreeCal 響應式共享行事曆 (PWA)](projects/web-calendar/) | React + TypeScript + Tailwind + Firebase | 類 TimeTree 網頁版共享日曆：支援電腦／iPhone／iPad RWD、多人即時同步、活動留言板、Keep 備忘清單、台灣人事總處補班／補假自動同步、農曆節氣、拖曳改期／Ctrl 複製、單頁 A4 列印與 `.ics` 匯入匯出 |
+| [📅 TreeCal 響應式共享行事曆 (PWA)](projects/web-calendar/) | React · TypeScript · Tailwind · Firebase | 類 TimeTree 網頁版共享日曆：支援電腦／iPhone／iPad RWD、Google 登入即時同步、活動留言板、Keep 備忘清單、台灣人事總處補班／補假自動同步、農曆節氣、拖曳改期／`Ctrl` 複製、4 款主題＋深色模式、單頁橫向 A4 列印與 `.ics` 匯入匯出 |
 
 ---
 
-## 📁 目錄結構規劃
-- `topics/`：各個主題的深度調研、SOP 與知識筆記
-- `projects/`：自建的實用網頁工具與開源專案歸檔
-- `reports/`：資料分析與視覺化報告
-- `resources/`：參考連結、收集的素材與程式碼片段
+## 📁 目錄結構
+
+```text
+my-knowledge-hub/
+├── README.md        # 知識庫總索引（依主題分類）
+├── topics/          # 各主題深度調研、SOP 與實戰筆記（統一含 YAML frontmatter）
+├── projects/        # 自建網頁工具與專案歸檔（不含機密環境變數）
+├── reports/         # （預留）資料分析與視覺化報告
+└── resources/       # （預留）參考連結、收集素材與程式碼片段
+```
