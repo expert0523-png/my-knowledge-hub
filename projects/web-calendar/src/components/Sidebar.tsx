@@ -31,7 +31,9 @@ interface SidebarProps {
   user: UserProfile;
   calendars: SharedCalendar[];
   activeCalendar: SharedCalendar | null;
+  visibleCalendarIds: Set<string>;
   labels: CalendarLabel[];
+  allLabels: CalendarLabel[];
   hiddenLabelIds: Set<string>;
   upcomingInstances: EventInstance[];
   desktopCollapsed: boolean;
@@ -40,6 +42,7 @@ interface SidebarProps {
   onCloseMobile: () => void;
   onOpenSettings: () => void;
   onSelectCalendar: (calendarId: string) => void;
+  onToggleCalendarVisible: (calendarId: string) => void;
   onCreateCalendar: (name: string, color: string) => Promise<void>;
   onUpdateCalendar: (calendarId: string, name: string, color: string) => Promise<void>;
   onDeleteCalendar: (calendar: SharedCalendar) => Promise<void>;
@@ -56,7 +59,9 @@ export function Sidebar({
   user,
   calendars,
   activeCalendar,
+  visibleCalendarIds,
   labels,
+  allLabels,
   hiddenLabelIds,
   upcomingInstances,
   desktopCollapsed,
@@ -65,6 +70,7 @@ export function Sidebar({
   onCloseMobile,
   onOpenSettings,
   onSelectCalendar,
+  onToggleCalendarVisible,
   onCreateCalendar,
   onUpdateCalendar,
   onDeleteCalendar,
@@ -287,6 +293,7 @@ export function Sidebar({
               <div className="space-y-1">
                 {calendars.map((cal) => {
                   const isActive = activeCalendar?.id === cal.id;
+                  const isVisible = visibleCalendarIds.has(cal.id);
                   const isEditing = editingCalId === cal.id;
                   const canDelete = calendars.length > 1 && cal.createdBy === user.uid;
 
@@ -345,24 +352,32 @@ export function Sidebar({
                   return (
                     <div
                       key={cal.id}
-                      className={`group flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl text-sm transition ${
+                      className={`group flex items-center justify-between gap-1 px-2 py-2 rounded-xl text-sm transition ${
                         isActive
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200 font-semibold'
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
+                      } ${!isVisible ? 'opacity-50' : ''}`}
                     >
+                      <button
+                        type="button"
+                        title={isVisible ? '取消勾選（隱藏此日曆行程）' : '勾選（疊加顯示此日曆行程）'}
+                        onClick={() => onToggleCalendarVisible(cal.id)}
+                        className="w-4 h-4 rounded-md shrink-0 flex items-center justify-center text-white transition cursor-pointer"
+                        style={{
+                          backgroundColor: isVisible ? cal.color : 'transparent',
+                          border: `2px solid ${cal.color}`,
+                        }}
+                      >
+                        {isVisible && <Check className="w-3 h-3 stroke-[3]" />}
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
                           onSelectCalendar(cal.id);
                           onCloseMobile();
                         }}
-                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                        className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer pl-1"
                       >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: cal.color }}
-                        />
                         <span className="truncate">{cal.name}</span>
                       </button>
                       <div className="flex items-center gap-0.5 shrink-0">
@@ -626,7 +641,8 @@ export function Sidebar({
               ) : (
                 <div className="space-y-1.5">
                   {upcomingInstances.map((inst) => {
-                    const lbl = labels.find((l) => l.id === inst.event.labelId);
+                    const lbl = allLabels.find((l) => l.id === inst.event.labelId);
+                    const ownerCal = calendars.find((c) => c.id === inst.event.calendarId);
                     const startDay = startOfDay(inst.start);
                     const endDay = startOfDay(inst.end);
                     const totalDays = differenceInCalendarDays(endDay, startDay) + 1;
@@ -676,6 +692,14 @@ export function Sidebar({
                             </span>
                             <span>·</span>
                             <span>{timeText}</span>
+                            {visibleCalendarIds.size > 1 && ownerCal && (
+                              <>
+                                <span>·</span>
+                                <span className="truncate text-[11px] opacity-80">
+                                  {ownerCal.name}
+                                </span>
+                              </>
+                            )}
                           </p>
                         </div>
                       </button>

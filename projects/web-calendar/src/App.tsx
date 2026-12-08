@@ -83,9 +83,10 @@ export function App() {
 
   const [calendars, setCalendars] = useState<SharedCalendar[]>([]);
   const [activeCalendarId, setActiveCalendarId] = useState<string | null>(null);
-  const [labels, setLabels] = useState<CalendarLabel[]>([]);
+  const [visibleCalendarIds, setVisibleCalendarIds] = useState<Set<string>>(new Set());
+  const [labelsByCal, setLabelsByCal] = useState<Record<string, CalendarLabel[]>>({});
+  const [eventsByCal, setEventsByCal] = useState<Record<string, CalendarEvent[]>>({});
   const [hiddenLabelIds, setHiddenLabelIds] = useState<Set<string>>(new Set());
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [memos, setMemos] = useState<CalendarMemo[]>([]);
 
   const [viewMode, setViewMode] = useState<ViewMode>('month');
@@ -212,6 +213,18 @@ export function App() {
         setActiveCalendarId((prev) =>
           prev && list.some((c) => c.id === prev) ? prev : list[0].id
         );
+        // Auto-include newly created/joined calendars into visible overlay set
+        setVisibleCalendarIds((prev) => {
+          if (prev.size === 0) {
+            return new Set(list.map((c) => c.id));
+          }
+          const next = new Set(prev);
+          const validIds = new Set(list.map((c) => c.id));
+          for (const id of next) {
+            if (!validIds.has(id)) next.delete(id);
+          }
+          return next.size > 0 ? next : new Set([list[0].id]);
+        });
       }
     });
   }, [user]);
@@ -236,24 +249,66 @@ export function App() {
       });
   }, [user]);
 
-  // Labels, Events & Memos subscription for active calendar
+  // Subscribe to labels & events for ALL user calendars so multi-calendar overlay is instant
+  const calendarIdsKey = calendars.map((c) => c.id).join(',');
+  useEffect(() => {
+    if (!user || calendars.length === 0) {
+      setLabelsByCal({});
+      setEventsByCal({});
+      return;
+    }
+    const unsubs: Array<() => void> = [];
+    for (const cal of calendars) {
+      unsubs.push(
+        subscribeLabels(user, cal.id, (calLabels) => {
+          setLabelsByCal((prev) => ({ ...prev, [cal.id]: calLabels }));
+        })
+      );
+      unsubs.push(
+        subscribeEvents(user, cal.id, (calEvents) => {
+          setEventsByCal((prev) => ({ ...prev, [cal.id]: calEvents }));
+        })
+      );
+    }
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, calendarIdsKey]);
+
+  // Subscribe to Keep memos for active calendar
   useEffect(() => {
     if (!user || !activeCalendarId) {
-      setLabels([]);
-      setEvents([]);
       setMemos([]);
       return;
     }
-    setHiddenLabelIds(new Set());
-    const unsubLabels = subscribeLabels(user, activeCalendarId, setLabels);
-    const unsubEvents = subscribeEvents(user, activeCalendarId, setEvents);
-    const unsubMemos = subscribeMemos(user, activeCalendarId, setMemos);
-    return () => {
-      unsubLabels();
-      unsubEvents();
-      unsubMemos();
-    };
+    return subscribeMemos(user, activeCalendarId, setMemos);
   }, [user, activeCalendarId]);
+
+  const activeLabels = useMemo(
+    () => (activeCalendarId ? (labelsByCal[activeCalendarId] ?? []) : []),
+    [labelsByCal, activeCalendarId]
+  );
+
+  const allVisibleLabels = useMemo(() => {
+    const merged: CalendarLabel[] = [];
+    for (const cal of calendars) {
+      if (visibleCalendarIds.has(cal.id)) {
+        merged.push(...(labelsByCal[cal.id] ?? []));
+      }
+    }
+    return merged;
+  }, [calendars, visibleCalendarIds, labelsByCal]);
+
+  const events = useMemo(() => {
+    const merged: CalendarEvent[] = [];
+    for (const cal of calendars) {
+      if (visibleCalendarIds.has(cal.id)) {
+        merged.push(...(eventsByCal[cal.id] ?? []));
+      }
+    }
+    return merged;
+  }, [calendars, visibleCalendarIds, eventsByCal]);
 
   // Keep activeInstance synced when underlying event is edited or deleted
   useEffect(() => {
@@ -398,7 +453,7 @@ export function App() {
         showToast('找不到可匯入的行程項目');
         return;
       }
-      const defaultLabelId = labels[0]?.id ?? '';
+      const defaultLabelId = activeLabels[0]?.id ?? '';
       for (const draft of drafts) {
         await saveEvent(user, activeCalendarId, {
           ...draft,
@@ -424,7 +479,9 @@ export function App() {
         user={user}
         calendars={calendars}
         activeCalendar={activeCalendar}
-        labels={labels}
+        visibleCalendarIds={visibleCalendarIds}
+        labels={activeLabels}
+        allLabels={allVisibleLabels}
         hiddenLabelIds={hiddenLabelIds}
         upcomingInstances={upcomingInstances}
         desktopCollapsed={desktopSidebarCollapsed}
@@ -432,10 +489,34 @@ export function App() {
         onToggleDesktopCollapse={() => setDesktopSidebarCollapsed((c) => !c)}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onOpenSettings={() => setSettingsOpen(true)}
-        onSelectCalendar={setActiveCalendarId}
+        onSelectCalendar={(calId) => {
+          setActiveCalendarId(calId);
+          setVisibleCalendarIds((prev) => {
+            if (prev.has(calId)) return prev;
+            const next = new Set(prev);
+            next.add(calId);
+            return next;
+          });
+        }}
+        onToggleCalendarVisible={(calId) => {
+          setVisibleCalendarIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(calId)) {
+              if (next.size <= 1) {
+                showToast('至少需要勾選顯示 1 個日曆');
+                return prev;
+              }
+              next.delete(calId);
+            } else {
+              next.add(calId);
+            }
+            return next;
+          });
+        }}
         onCreateCalendar={async (name, color) => {
           const id = await createCalendar(user, name, color);
           setActiveCalendarId(id);
+          setVisibleCalendarIds((prev) => new Set([...prev, id]));
           showToast(`已建立共享日曆「${name}」`);
         }}
         onUpdateCalendar={async (calendarId, name, color) => {
@@ -845,7 +926,7 @@ export function App() {
             currentDate={currentDate}
             selectedDate={selectedDate}
             instances={visibleInstances}
-            labels={labels}
+            labels={allVisibleLabels}
             printFestivalIcons={printFestivalIcons}
             onSelectDate={(day) => {
               setSelectedDate(day);
@@ -854,7 +935,7 @@ export function App() {
             onSelectInstance={(inst) => setActiveInstance(inst)}
             onQuickCreate={(day) => openCreateModal(day)}
             onMoveInstance={async (inst, targetDay, targetHour, isCopy = false) => {
-              if (!activeCalendarId) return;
+              const targetCalId = inst.event.calendarId;
               const updated = computeRescheduledEvent(
                 inst.event,
                 inst.start,
@@ -863,7 +944,7 @@ export function App() {
               );
               await saveEvent(
                 user,
-                activeCalendarId,
+                targetCalId,
                 {
                   title: inst.event.title,
                   labelId: inst.event.labelId,
@@ -888,8 +969,7 @@ export function App() {
               );
             }}
             onDeleteInstance={async (inst) => {
-              if (!activeCalendarId) return;
-              await deleteEvent(user, activeCalendarId, inst.event.id);
+              await deleteEvent(user, inst.event.calendarId, inst.event.id);
               showToast(`已刪除行程「${inst.event.title}」`);
             }}
           />
@@ -939,11 +1019,11 @@ export function App() {
       )}
 
       {/* Event Detail + TimeTree-style Comments Drawer */}
-      {activeInstance && activeCalendarId && (
+      {activeInstance && (
         <EventDetailDrawer
           user={user}
           instance={activeInstance}
-          label={labels.find((l) => l.id === activeInstance.event.labelId)}
+          label={allVisibleLabels.find((l) => l.id === activeInstance.event.labelId)}
           onClose={() => setActiveInstance(null)}
           onEdit={() => {
             setEditingEvent(activeInstance.event);
@@ -952,7 +1032,7 @@ export function App() {
             setModalOpen(true);
           }}
           onDelete={async () => {
-            await deleteEvent(user, activeCalendarId, activeInstance.event.id);
+            await deleteEvent(user, activeInstance.event.calendarId, activeInstance.event.id);
             showToast('已刪除行程');
           }}
         />
@@ -961,7 +1041,9 @@ export function App() {
       {/* Create / Edit Event Modal */}
       {modalOpen && activeCalendarId && (
         <EventModal
-          labels={labels}
+          calendars={calendars}
+          initialCalendarId={activeCalendarId}
+          labelsByCal={labelsByCal}
           initialDate={modalInitialDate}
           editingEvent={editingEvent}
           prefillTitle={modalPrefill.title}
@@ -970,8 +1052,8 @@ export function App() {
             setModalOpen(false);
             setEditingEvent(null);
           }}
-          onSave={async (data, existingId) => {
-            await saveEvent(user, activeCalendarId, data, existingId);
+          onSave={async (targetCalId, data, existingId) => {
+            await saveEvent(user, targetCalId, data, existingId);
             showToast(existingId ? '已更新行程' : '已新增行程');
           }}
         />
@@ -1015,7 +1097,7 @@ export function App() {
       {searchOpen && (
         <SearchModal
           events={events}
-          labels={labels}
+          labels={allVisibleLabels}
           onClose={() => setSearchOpen(false)}
           onSelectEvent={(ev) => {
             const start = new Date(ev.startAt);

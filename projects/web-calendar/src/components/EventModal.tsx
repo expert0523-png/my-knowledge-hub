@@ -6,16 +6,20 @@ import type {
   CalendarEvent,
   CalendarLabel,
   RecurrencePreset,
+  SharedCalendar,
 } from '../types/calendar';
 
 interface EventModalProps {
-  labels: CalendarLabel[];
+  calendars: SharedCalendar[];
+  initialCalendarId: string;
+  labelsByCal: Record<string, CalendarLabel[]>;
   initialDate: Date;
   editingEvent: CalendarEvent | null;
   prefillTitle?: string;
   prefillDescription?: string;
   onClose: () => void;
   onSave: (
+    targetCalendarId: string,
     data: Omit<
       CalendarEvent,
       'id' | 'calendarId' | 'createdBy' | 'createdByName' | 'createdAt' | 'updatedAt'
@@ -70,7 +74,9 @@ function normalize24hTime(raw: string): string | null {
 }
 
 export function EventModal({
-  labels,
+  calendars,
+  initialCalendarId,
+  labelsByCal,
   initialDate,
   editingEvent,
   prefillTitle = '',
@@ -84,6 +90,11 @@ export function EventModal({
     : new Date(initialDate.getTime() + 60 * 60 * 1000);
 
   const parsedRecurrence = parseRecurrencePreset(editingEvent?.rrule ?? null);
+
+  const [targetCalendarId, setTargetCalendarId] = useState(
+    editingEvent?.calendarId ?? initialCalendarId
+  );
+  const labels = labelsByCal[targetCalendarId] ?? [];
 
   const [title, setTitle] = useState(editingEvent?.title ?? prefillTitle);
   const [labelId, setLabelId] = useState(editingEvent?.labelId ?? labels[0]?.id ?? '');
@@ -177,6 +188,7 @@ export function EventModal({
       );
 
       await onSave(
+        targetCalendarId,
         {
           title: title.trim(),
           labelId: labelId || labels[0]?.id || '',
@@ -228,6 +240,40 @@ export function EventModal({
               className="w-full text-base font-semibold border-b-2 border-slate-200 focus:border-emerald-500 pb-2 focus:outline-none"
             />
           </div>
+
+          {/* Calendar Picker (when user has multiple calendars & creating a new event) */}
+          {!editingEvent && calendars.length > 1 && (
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1.5">歸屬日曆</label>
+              <div className="flex flex-wrap gap-2">
+                {calendars.map((cal) => {
+                  const selected = cal.id === targetCalendarId;
+                  return (
+                    <button
+                      key={cal.id}
+                      type="button"
+                      onClick={() => {
+                        setTargetCalendarId(cal.id);
+                        const nextLabels = labelsByCal[cal.id] ?? [];
+                        setLabelId(nextLabels[0]?.id ?? '');
+                      }}
+                      className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition cursor-pointer ${
+                        selected
+                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: cal.color }}
+                      />
+                      {cal.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Color Label Picker */}
           {labels.length > 0 && (
