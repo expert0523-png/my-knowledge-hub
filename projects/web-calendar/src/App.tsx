@@ -657,7 +657,7 @@ export function App() {
               </div>
 
               <span className="hidden 2xl:inline-block ml-2 text-[11px] text-slate-400">
-                提示：點兩下查看／編輯｜拖曳改期｜Ctrl+拖曳複製
+                提示：點兩下查看／編輯｜選取按 Del 刪除｜拖曳改期｜Ctrl+拖曳複製
               </span>
             </div>
 
@@ -886,6 +886,11 @@ export function App() {
                   ? `已複製「${inst.event.title}」至 ${dateLabel}${timeLabel}`
                   : `已將「${inst.event.title}」移至 ${dateLabel}${timeLabel}`
               );
+            }}
+            onDeleteInstance={async (inst) => {
+              if (!activeCalendarId) return;
+              await deleteEvent(user, activeCalendarId, inst.event.id);
+              showToast(`已刪除行程「${inst.event.title}」`);
             }}
           />
         </div>

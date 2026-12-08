@@ -35,6 +35,7 @@ interface CalendarViewsProps {
     targetHour?: number,
     isCopy?: boolean
   ) => void;
+  onDeleteInstance: (instance: EventInstance) => Promise<void>;
 }
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
@@ -105,6 +106,7 @@ export function CalendarViews({
   onSelectInstance,
   onQuickCreate,
   onMoveInstance,
+  onDeleteInstance,
 }: CalendarViewsProps) {
   const [draggingInstance, setDraggingInstance] = useState<EventInstance | null>(null);
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
@@ -122,6 +124,25 @@ export function CalendarViews({
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [expandedDay]);
+
+  // Press Delete on a highlighted event to confirm & delete it
+  useEffect(() => {
+    if (!focusedInstanceId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const target = instances.find((i) => i.instanceId === focusedInstanceId);
+      if (!target) return;
+      e.preventDefault();
+      if (window.confirm(`確定要刪除行程「${target.event.title}」嗎？`)) {
+        setFocusedInstanceId(null);
+        void onDeleteInstance(target);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusedInstanceId, instances, onDeleteInstance]);
 
   const handleDragStart = (e: DragEvent, inst: EventInstance) => {
     setDraggingInstance(inst);
