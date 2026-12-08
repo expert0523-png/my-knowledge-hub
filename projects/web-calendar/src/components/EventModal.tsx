@@ -61,6 +61,47 @@ export function EventModal({
   const [description, setDescription] = useState(editingEvent?.description ?? prefillDescription);
   const [saving, setSaving] = useState(false);
 
+  const handleStartDateChange = (nextStartDate: string) => {
+    if (!nextStartDate) {
+      setStartDate(nextStartDate);
+      return;
+    }
+    const prevStart = new Date(`${startDate}T${allDay ? '00:00' : startTime}:00`);
+    const prevEnd = new Date(`${endDate}T${allDay ? '00:00' : endTime}:00`);
+    const durationMs = Math.max(0, prevEnd.getTime() - prevStart.getTime());
+
+    setStartDate(nextStartDate);
+    if (!Number.isNaN(prevStart.getTime()) && !Number.isNaN(prevEnd.getTime())) {
+      const nextStart = new Date(`${nextStartDate}T${allDay ? '00:00' : startTime}:00`);
+      const nextEnd = new Date(nextStart.getTime() + durationMs);
+      setEndDate(toDateInput(nextEnd));
+      if (!allDay) setEndTime(toTimeInput(nextEnd));
+    } else if (nextStartDate > endDate) {
+      setEndDate(nextStartDate);
+    }
+  };
+
+  const handleStartTimeChange = (nextStartTime: string) => {
+    if (!nextStartTime) {
+      setStartTime(nextStartTime);
+      return;
+    }
+    const prevStart = new Date(`${startDate}T${startTime}:00`);
+    const prevEnd = new Date(`${endDate}T${endTime}:00`);
+    const durationMs =
+      !Number.isNaN(prevStart.getTime()) && !Number.isNaN(prevEnd.getTime()) && prevEnd > prevStart
+        ? prevEnd.getTime() - prevStart.getTime()
+        : 60 * 60 * 1000;
+
+    setStartTime(nextStartTime);
+    const nextStart = new Date(`${startDate}T${nextStartTime}:00`);
+    if (!Number.isNaN(nextStart.getTime())) {
+      const nextEnd = new Date(nextStart.getTime() + durationMs);
+      setEndDate(toDateInput(nextEnd));
+      setEndTime(toTimeInput(nextEnd));
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
@@ -188,10 +229,7 @@ export function EventModal({
                   type="date"
                   required
                   value={startDate}
-                  onChange={(e) => {
-                    setStartDate(e.target.value);
-                    if (e.target.value > endDate) setEndDate(e.target.value);
-                  }}
+                  onChange={(e) => handleStartDateChange(e.target.value)}
                   className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 {!allDay && (
@@ -199,7 +237,7 @@ export function EventModal({
                     type="time"
                     required
                     value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
+                    onChange={(e) => handleStartTimeChange(e.target.value)}
                     className="w-36 sm:w-40 shrink-0 rounded-xl border border-slate-200 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 )}
