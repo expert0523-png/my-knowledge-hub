@@ -1,5 +1,7 @@
 import { format } from 'date-fns';
 import {
+  Bell,
+  BellOff,
   Check,
   Copy,
   Download,
@@ -17,6 +19,7 @@ import {
   type SharedCalendar,
   type UserProfile,
 } from '../types/calendar';
+import type { PushStatus } from '../lib/push';
 
 interface SettingsModalProps {
   user: UserProfile;
@@ -28,12 +31,17 @@ interface SettingsModalProps {
   dgpaSyncing: boolean;
   dgpaAutoSync: boolean;
   printFestivalIcons: boolean;
+  pushStatus: PushStatus;
+  pushBusy: boolean;
   onClose: () => void;
   onSelectCalendar: (calendarId: string) => void;
   onSelectTheme: (theme: AppTheme) => void;
   onSyncDgpa: () => Promise<void>;
   onToggleDgpaAutoSync: (enabled: boolean) => void;
   onTogglePrintFestivalIcons: (enabled: boolean) => void;
+  onEnablePush: () => Promise<void>;
+  onDisablePush: () => Promise<void>;
+  onTestPush: () => Promise<void>;
   onRegenerateInvite: () => Promise<void>;
   onRemoveMember: (targetUid: string, displayName: string) => Promise<void>;
   onImportIcs: () => void;
@@ -50,12 +58,17 @@ export function SettingsModal({
   dgpaSyncing,
   dgpaAutoSync,
   printFestivalIcons,
+  pushStatus,
+  pushBusy,
   onClose,
   onSelectCalendar,
   onSelectTheme,
   onSyncDgpa,
   onToggleDgpaAutoSync,
   onTogglePrintFestivalIcons,
+  onEnablePush,
+  onDisablePush,
+  onTestPush,
   onRegenerateInvite,
   onRemoveMember,
   onImportIcs,
@@ -291,6 +304,70 @@ export function SettingsModal({
               </div>
             </section>
           )}
+
+          {/* Push Notifications (FCM Web Push) */}
+          <section className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              行程推播提醒（手機 PWA / 電腦桌面）
+            </h3>
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    {pushStatus === 'enabled'
+                      ? '此裝置已開啟推播通知'
+                      : pushStatus === 'denied'
+                        ? '瀏覽器已封鎖通知權限'
+                        : pushStatus === 'ios-needs-pwa'
+                          ? '需先加入主畫面才能推播'
+                          : pushStatus === 'unsupported'
+                            ? '目前瀏覽器不支援推播'
+                            : '尚未開啟此裝置推播'}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {pushStatus === 'ios-needs-pwa'
+                      ? 'iPhone / iPad 請點 Safari「分享 → 加入主畫面」，再從主畫面圖示打開開啟通知。'
+                      : pushStatus === 'denied'
+                        ? '請到瀏覽器網址列或系統設定中重新允許 TreeCal 的通知權限。'
+                        : '開啟後，有設定提醒的行程時間一到就會自動推送到本裝置。'}
+                  </p>
+                </div>
+                {pushStatus === 'enabled' ? (
+                  <button
+                    type="button"
+                    disabled={pushBusy}
+                    onClick={onDisablePush}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 hover:text-rose-600 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    <BellOff className="w-3.5 h-3.5" />
+                    停用
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={pushBusy || pushStatus === 'unsupported' || pushStatus === 'denied'}
+                    onClick={onEnablePush}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    <Bell className="w-3.5 h-3.5" />
+                    {pushBusy ? '設定中...' : '開啟通知'}
+                  </button>
+                )}
+              </div>
+              {pushStatus === 'enabled' && (
+                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex justify-end">
+                  <button
+                    type="button"
+                    disabled={pushBusy}
+                    onClick={onTestPush}
+                    className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+                  >
+                    發送測試通知
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
 
           {/* Taiwan DGPA Official Holiday Sync */}
           <section className="space-y-2">

@@ -2,11 +2,12 @@ import { useRef, useState, type FormEvent } from 'react';
 import { format } from 'date-fns';
 import { X } from 'lucide-react';
 import { buildRRuleString, parseRecurrencePreset } from '../lib/recurrence';
-import type {
-  CalendarEvent,
-  CalendarLabel,
-  RecurrencePreset,
-  SharedCalendar,
+import {
+  REMINDER_OPTIONS,
+  type CalendarEvent,
+  type CalendarLabel,
+  type RecurrencePreset,
+  type SharedCalendar,
 } from '../types/calendar';
 
 interface EventModalProps {
@@ -125,6 +126,9 @@ export function EventModal({
   const [endTime, setEndTime] = useState(toTimeInput(defaultEnd));
   const [recurrence, setRecurrence] = useState<RecurrencePreset>(parsedRecurrence.preset);
   const [untilDate, setUntilDate] = useState(parsedRecurrence.until);
+  const [reminderMinutes, setReminderMinutes] = useState<number | null>(
+    editingEvent?.reminderMinutes ?? null
+  );
   const [location, setLocation] = useState(editingEvent?.location ?? '');
   const [description, setDescription] = useState(editingEvent?.description ?? prefillDescription);
   const [saving, setSaving] = useState(false);
@@ -219,6 +223,7 @@ export function EventModal({
           startAt: start.toISOString(),
           endAt: end.toISOString(),
           rrule,
+          reminderMinutes,
           location: location.trim(),
           description: description.trim(),
         },
@@ -499,6 +504,24 @@ export function EventModal({
             )}
             </div>
           )}
+
+          {/* Reminder */}
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">推播提醒</label>
+            <select
+              value={reminderMinutes === null ? '' : String(reminderMinutes)}
+              onChange={(e) =>
+                setReminderMinutes(e.target.value === '' ? null : Number(e.target.value))
+              }
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              {REMINDER_OPTIONS.map((opt) => (
+                <option key={String(opt.value)} value={opt.value === null ? '' : String(opt.value)}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {/* Location */}
           <div>

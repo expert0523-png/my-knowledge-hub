@@ -56,107 +56,236 @@
 }
 
 /* ============================================================
-   Theme: 經典商務藍 (Ocean / Google-Apple 風格)
+   Theme: 毛玻璃工作室 (Glass / Glassmorphic Studio)
    ============================================================ */
-html[data-theme="ocean"]:not(.dark) body,
-html[data-theme="ocean"]:not(.dark) main {
-  background-color: #f8fafc;
+html[data-theme="glass"] body {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
-html[data-theme="ocean"]:not(.dark) .bg-emerald-500 {
-  background-color: #2563eb;
+html[data-theme="glass"]:not(.dark) body,
+html[data-theme="glass"]:not(.dark) #root {
+  background-color: #f0f9ff;
+  background-image:
+    radial-gradient(at 8% 12%, rgba(167, 243, 208, 0.55) 0px, transparent 50%),
+    radial-gradient(at 88% 8%, rgba(186, 230, 253, 0.65) 0px, transparent 48%),
+    radial-gradient(at 52% 88%, rgba(209, 250, 229, 0.55) 0px, transparent 55%),
+    radial-gradient(at 92% 82%, rgba(224, 242, 254, 0.6) 0px, transparent 45%);
 }
 
-html[data-theme="ocean"]:not(.dark) .hover\:bg-emerald-600:hover {
-  background-color: #1d4ed8;
+html.dark[data-theme="glass"] body,
+html.dark[data-theme="glass"] #root {
+  background-color: #020617;
+  background-image:
+    radial-gradient(at 10% 10%, rgba(6, 78, 59, 0.38) 0px, transparent 50%),
+    radial-gradient(at 90% 15%, rgba(12, 74, 110, 0.38) 0px, transparent 50%),
+    radial-gradient(at 50% 90%, rgba(15, 23, 42, 0.85) 0px, transparent 60%);
 }
 
-html[data-theme="ocean"]:not(.dark) .bg-emerald-50 {
-  background-color: #eff6ff;
+html[data-theme="glass"] main {
+  background-color: transparent !important;
 }
 
-html[data-theme="ocean"]:not(.dark) .text-emerald-600,
-html[data-theme="ocean"]:not(.dark) .text-emerald-700,
-html[data-theme="ocean"]:not(.dark) .text-emerald-950 {
-  color: #1d4ed8;
+/* Keep top header solid/crisp (no backdrop-blur) for iOS PWA status bar clarity */
+html[data-theme="glass"]:not(.dark) header {
+  background-color: #f0f9ff;
+  border-bottom-color: rgba(148, 163, 184, 0.3);
 }
 
-html[data-theme="ocean"]:not(.dark) .ring-emerald-500 {
-  --tw-ring-color: #2563eb;
+html.dark[data-theme="glass"] header {
+  background-color: #020617;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
-html.dark[data-theme="ocean"] .bg-emerald-500 {
-  background-color: #3b82f6;
+html[data-theme="glass"]:not(.dark) aside > div {
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right-color: rgba(255, 255, 255, 0.8);
+  box-shadow: 4px 0 24px -8px rgba(15, 23, 42, 0.06);
 }
 
-html.dark[data-theme="ocean"] .ring-emerald-500 {
-  --tw-ring-color: #3b82f6;
+html.dark[data-theme="glass"] aside > div {
+  background-color: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="glass"]:not(.dark) main .bg-white {
+  background-color: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+html.dark[data-theme="glass"] main .dark\:bg-slate-900 {
+  background-color: rgba(15, 23, 42, 0.68);
+}
+
+html[data-theme="glass"]:not(.dark) .event-soft-pill {
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-left: 3px solid var(--ev-accent);
+  box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.05);
+}
+
+html.dark[data-theme="glass"] .event-soft-pill {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--ev-accent);
 }
 
 /* ============================================================
-   Theme: 日系極簡 (Minimal / 無印紙感)
+   Theme: 手帳紙感 (Editorial / Editorial Stationery)
    ============================================================ */
-html[data-theme="minimal"]:not(.dark) body,
-html[data-theme="minimal"]:not(.dark) main,
-html[data-theme="minimal"]:not(.dark) header,
-html[data-theme="minimal"]:not(.dark) aside > div {
-  background-color: #f7f6f2;
-  color: #292524;
+html[data-theme="editorial"]:not(.dark) body,
+html[data-theme="editorial"]:not(.dark) main,
+html[data-theme="editorial"]:not(.dark) header {
+  background-color: #FAF8F5;
+  color: #1C1917;
 }
 
-html[data-theme="minimal"]:not(.dark) .bg-white {
-  background-color: #faf9f6;
+html[data-theme="editorial"]:not(.dark) aside > div {
+  background-color: #F3EFEA;
+  color: #1C1917;
+  border-right-color: #E7E2DA;
 }
 
-html[data-theme="minimal"] .rounded-xl,
-html[data-theme="minimal"] .rounded-2xl,
-html[data-theme="minimal"] .rounded-3xl {
-  border-radius: 6px;
+html[data-theme="editorial"]:not(.dark) .bg-white {
+  background-color: #FAF8F5;
 }
 
-html[data-theme="minimal"]:not(.dark) .bg-emerald-500 {
-  background-color: #57534e;
+html[data-theme="editorial"]:not(.dark) .border-slate-200,
+html[data-theme="editorial"]:not(.dark) .border-slate-300 {
+  border-color: #E7E2DA;
 }
 
-html[data-theme="minimal"]:not(.dark) .bg-emerald-50 {
-  background-color: #e7e5e4;
+html[data-theme="editorial"]:not(.dark) .bg-slate-100 {
+  background-color: #EFEAE2;
 }
 
-html[data-theme="minimal"] .shadow-2xl,
-html[data-theme="minimal"] .shadow-lg,
-html[data-theme="minimal"] .shadow-xs {
-  box-shadow: none !important;
-  border: 1px solid #d6d3d1;
+html[data-theme="editorial"]:not(.dark) .bg-emerald-500 {
+  background-color: #4A7C59;
+}
+
+html[data-theme="editorial"]:not(.dark) .hover\:bg-emerald-600:hover {
+  background-color: #3B6447;
+}
+
+html[data-theme="editorial"]:not(.dark) .bg-emerald-50 {
+  background-color: #EEF4F0;
+}
+
+html[data-theme="editorial"]:not(.dark) .text-emerald-600,
+html[data-theme="editorial"]:not(.dark) .text-emerald-700,
+html[data-theme="editorial"]:not(.dark) .text-emerald-950 {
+  color: #3B6447;
+}
+
+html[data-theme="editorial"]:not(.dark) .ring-emerald-500 {
+  --tw-ring-color: #4A7C59;
+}
+
+html[data-theme="editorial"] h1,
+html[data-theme="editorial"] h2,
+html[data-theme="editorial"] header button.font-bold {
+  font-family: "Noto Serif TC", Georgia, serif;
+}
+
+html[data-theme="editorial"] .event-soft-pill {
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  border-left: 2px solid var(--ev-accent);
+}
+
+html.dark[data-theme="editorial"] body,
+html.dark[data-theme="editorial"] main,
+html.dark[data-theme="editorial"] header {
+  background-color: #1C1917;
+}
+
+html.dark[data-theme="editorial"] aside > div {
+  background-color: #171412;
+  border-right-color: #292524;
+}
+
+html.dark[data-theme="editorial"] .bg-emerald-500 {
+  background-color: #5C946E;
 }
 
 /* ============================================================
-   Theme: 柔和粉彩 (Pastel / 糖果手帳)
+   Theme: 高對比效率 (Contrast / High-Contrast Productivity)
    ============================================================ */
-html[data-theme="pastel"]:not(.dark) body,
-html[data-theme="pastel"]:not(.dark) main {
-  background: linear-gradient(135deg, #fdf4ff 0%, #fff1f2 50%, #f0f9ff 100%);
+html[data-theme="contrast"] body {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
-html[data-theme="pastel"]:not(.dark) header,
-html[data-theme="pastel"]:not(.dark) aside > div {
-  background-color: #ffffff;
+html[data-theme="contrast"] .cal-month-grid .tabular-nums,
+html[data-theme="contrast"] time {
+  font-family: "JetBrains Mono", "IBM Plex Sans", monospace;
 }
 
-html[data-theme="pastel"]:not(.dark) .bg-emerald-500 {
-  background-color: #a855f7;
+html[data-theme="contrast"] .rounded-xl {
+  border-radius: 8px;
 }
 
-html[data-theme="pastel"]:not(.dark) .bg-emerald-50 {
-  background-color: #f3e8ff;
+html[data-theme="contrast"] .rounded-2xl {
+  border-radius: 10px;
 }
 
-html[data-theme="pastel"]:not(.dark) .text-emerald-600,
-html[data-theme="pastel"]:not(.dark) .text-emerald-700 {
-  color: #7e22ce;
+/* Deep Obsidian Left Sidebar in Light Mode for razor-sharp anchor contrast */
+html[data-theme="contrast"]:not(.dark) aside > div {
+  background-color: #0F172A;
+  color: #F1F5F9;
+  border-right-color: #1E293B;
 }
 
-html[data-theme="pastel"]:not(.dark) .ring-emerald-500 {
-  --tw-ring-color: #a855f7;
+html[data-theme="contrast"]:not(.dark) aside .border-slate-200,
+html[data-theme="contrast"]:not(.dark) aside .border-slate-300,
+html[data-theme="contrast"]:not(.dark) aside .border-slate-100 {
+  border-color: #1E293B;
+}
+
+html[data-theme="contrast"]:not(.dark) aside .text-slate-900,
+html[data-theme="contrast"]:not(.dark) aside .text-slate-800,
+html[data-theme="contrast"]:not(.dark) aside .text-slate-700 {
+  color: #F1F5F9;
+}
+
+html[data-theme="contrast"]:not(.dark) aside .text-slate-600,
+html[data-theme="contrast"]:not(.dark) aside .text-slate-500,
+html[data-theme="contrast"]:not(.dark) aside .text-slate-400 {
+  color: #94A3B8;
+}
+
+html[data-theme="contrast"]:not(.dark) aside .bg-slate-50,
+html[data-theme="contrast"]:not(.dark) aside .bg-slate-100,
+html[data-theme="contrast"]:not(.dark) aside .bg-white {
+  background-color: #1E293B;
+  color: #F1F5F9;
+}
+
+html[data-theme="contrast"]:not(.dark) aside .hover\:bg-slate-100:hover,
+html[data-theme="contrast"]:not(.dark) aside .hover\:bg-slate-50:hover {
+  background-color: #1E293B;
+}
+
+html[data-theme="contrast"]:not(.dark) aside input {
+  background-color: #0F172A;
+  border-color: #334155;
+  color: #F8FAFC;
+}
+
+html[data-theme="contrast"]:not(.dark) header,
+html[data-theme="contrast"]:not(.dark) main {
+  background-color: #FFFFFF;
+}
+
+html[data-theme="contrast"]:not(.dark) header {
+  border-bottom-color: #CBD5E1;
+}
+
+html.dark[data-theme="contrast"] aside > div {
+  background-color: #020617;
+  border-right-color: #1E293B;
 }
 
 @media print {

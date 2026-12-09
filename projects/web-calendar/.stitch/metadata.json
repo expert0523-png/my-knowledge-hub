@@ -1,0 +1,20 @@
+{
+  "projectId": "12383660600563534673",
+  "title": "TreeCal",
+  "url": "https://stitch.withgoogle.com/projects/12383660600563534673",
+  "designSystem": {
+    "assetId": "e607c3b17292426bb8c149517a3cd476",
+    "screenId": "694186914254166859",
+    "name": "TreeCal Shared Calendar"
+  },
+  "screens": [
+    {
+      "id": "9151811971008114009",
+      "title": "/",
+      "localFile": ".stitch/home.html",
+      "deviceType": "DESKTOP",
+      "width": 1280,
+      "height": 800
+    }
+  ]
+}

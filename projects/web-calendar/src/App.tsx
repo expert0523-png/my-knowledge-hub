@@ -40,6 +40,14 @@ import { SearchModal } from './components/SearchModal';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import { exportEventsToIcs, parseIcsEvents } from './lib/ics';
+import {
+  disablePushNotifications,
+  enablePushNotifications,
+  getPushStatus,
+  sendLocalTestNotification,
+  subscribeForegroundPush,
+  type PushStatus,
+} from './lib/push';
 import { computeRescheduledEvent, expandEventsInRange } from './lib/recurrence';
 import {
   getDgpaAutoSyncEnabled,
@@ -107,10 +115,14 @@ export function App() {
   });
 
   const [appTheme, setAppTheme] = useState<AppTheme>(() => {
-    const saved = localStorage.getItem('treecal_style_theme') as AppTheme | null;
-    return saved && ['modern', 'ocean', 'minimal', 'pastel'].includes(saved)
-      ? saved
-      : 'modern';
+    const saved = localStorage.getItem('treecal_style_theme');
+    if (saved === 'glass' || saved === 'editorial' || saved === 'contrast' || saved === 'modern') {
+      return saved;
+    }
+    if (saved === 'pastel') return 'glass';
+    if (saved === 'minimal') return 'editorial';
+    if (saved === 'ocean') return 'contrast';
+    return 'modern';
   });
 
   const [dgpaAutoSync, setDgpaAutoSync] = useState<boolean>(() => getDgpaAutoSyncEnabled());
@@ -119,6 +131,8 @@ export function App() {
   const [printFestivalIcons, setPrintFestivalIcons] = useState<boolean>(() => {
     return localStorage.getItem('treecal_print_icons') === 'true';
   });
+  const [pushStatus, setPushStatus] = useState<PushStatus>(() => getPushStatus());
+  const [pushBusy, setPushBusy] = useState(false);
 
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -171,12 +185,24 @@ export function App() {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) return;
     const color = darkMode
-      ? '#0f172a'
-      : appTheme === 'minimal'
-      ? '#f7f6f2'
+      ? appTheme === 'glass'
+        ? '#020617'
+        : '#0f172a'
+      : appTheme === 'editorial'
+      ? '#FAF8F5'
+      : appTheme === 'glass'
+      ? '#f0f9ff'
       : '#ffffff';
     meta.setAttribute('content', color);
   }, [darkMode, appTheme]);
+
+  // Listen for foreground FCM push notifications when app tab is open
+  useEffect(() => {
+    if (!user) return;
+    return subscribeForegroundPush((title, body) => {
+      showToast(body ? `${title}：${body}` : title);
+    });
+  }, [user]);
 
   // Auto-sync Taiwan DGPA holidays & makeup workdays for currently viewed year
   const viewedYear = currentDate.getFullYear();
@@ -1367,6 +1393,8 @@ export function App() {
           dgpaSyncing={dgpaSyncing}
           dgpaAutoSync={dgpaAutoSync}
           printFestivalIcons={printFestivalIcons}
+          pushStatus={pushStatus}
+          pushBusy={pushBusy}
           onClose={() => setSettingsOpen(false)}
           onSelectCalendar={(calId) => setActiveCalendarId(calId)}
           onSelectTheme={(nextTheme) => {
@@ -1381,6 +1409,40 @@ export function App() {
           onTogglePrintFestivalIcons={(enabled) => {
             setPrintFestivalIcons(enabled);
             localStorage.setItem('treecal_print_icons', String(enabled));
+          }}
+          onEnablePush={async () => {
+            setPushBusy(true);
+            try {
+              await enablePushNotifications(user);
+              setPushStatus(getPushStatus());
+              showToast('已開啟此裝置的推播通知！');
+            } catch (err) {
+              setPushStatus(getPushStatus());
+              showToast(err instanceof Error ? err.message : '開啟推播失敗');
+            } finally {
+              setPushBusy(false);
+            }
+          }}
+          onDisablePush={async () => {
+            setPushBusy(true);
+            try {
+              await disablePushNotifications(user);
+              setPushStatus(getPushStatus());
+              showToast('已停用此裝置推播通知');
+            } finally {
+              setPushBusy(false);
+            }
+          }}
+          onTestPush={async () => {
+            setPushBusy(true);
+            try {
+              await sendLocalTestNotification();
+              showToast('已發送測試通知');
+            } catch (err) {
+              showToast(err instanceof Error ? err.message : '測試通知發送失敗');
+            } finally {
+              setPushBusy(false);
+            }
           }}
           onRegenerateInvite={async () => {
             if (!activeCalendar) return;

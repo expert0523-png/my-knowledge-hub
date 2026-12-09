@@ -10,6 +10,11 @@ service cloud.firestore {
         request.auth.uid in get(/databases/$(database)/documents/calendars/$(calendarId)).data.memberIds;
     }
 
+    // Per-user FCM push tokens: strictly readable/writable ONLY by the owner
+    match /users/{userId}/fcmTokens/{tokenId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
     // Invite lookup table: exact 12-char code lookup ONLY (listing is strictly forbidden)
     match /invites/{inviteCode} {
       allow get: if isSignedIn();

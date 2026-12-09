@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import {
   AlignLeft,
+  Bell,
   Clock,
   MapPin,
   MessageCircle,
@@ -18,11 +19,12 @@ import {
   deleteEventComment,
   subscribeEventComments,
 } from '../lib/storage';
-import type {
-  CalendarLabel,
-  EventComment,
-  EventInstance,
-  UserProfile,
+import {
+  formatReminderLabel,
+  type CalendarLabel,
+  type EventComment,
+  type EventInstance,
+  type UserProfile,
 } from '../types/calendar';
 
 interface EventDetailDrawerProps {
@@ -209,9 +211,18 @@ export function EventDetailDrawer({
           </div>
 
           {event.rrule && (
-            <div className="flex items-center gap-2.5 text-emerald-700">
+            <div className="flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400">
               <Repeat className="w-4 h-4 shrink-0" />
               <span className="text-xs font-medium">{describeRRule(event.rrule)}</span>
+            </div>
+          )}
+
+          {formatReminderLabel(event.reminderMinutes) && (
+            <div className="flex items-center gap-2.5 text-amber-600 dark:text-amber-400">
+              <Bell className="w-4 h-4 shrink-0" />
+              <span className="text-xs font-medium">
+                推播提醒：{formatReminderLabel(event.reminderMinutes)}
+              </span>
             </div>
           )}
 

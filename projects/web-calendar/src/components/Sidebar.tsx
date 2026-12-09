@@ -772,7 +772,7 @@ export function Sidebar({
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
             onClick={onCloseMobile}
           />
-          <div className="relative z-10 h-full shadow-2xl">{content}</div>
+          <aside className="relative z-10 h-full shadow-2xl">{content}</aside>
         </div>
       )}
     </>

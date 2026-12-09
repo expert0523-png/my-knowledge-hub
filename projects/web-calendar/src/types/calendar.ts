@@ -1,6 +1,6 @@
 export type ViewMode = 'month' | 'week' | 'day';
 
-export type AppTheme = 'modern' | 'ocean' | 'minimal' | 'pastel';
+export type AppTheme = 'modern' | 'glass' | 'editorial' | 'contrast';
 
 export interface ThemeOption {
   id: AppTheme;
@@ -17,22 +17,22 @@ export const THEME_OPTIONS: ThemeOption[] = [
     swatches: ['#ffffff', '#10b981', '#f1f5f9'],
   },
   {
-    id: 'ocean',
-    name: '經典商務藍',
-    desc: 'Google / Apple 風格俐落海藍配色',
-    swatches: ['#f8fafc', '#2563eb', '#dbeafe'],
+    id: 'glass',
+    name: '毛玻璃工作室',
+    desc: '薄荷藍綠柔光漸層與半透明磨砂面板',
+    swatches: ['#e0f2fe', '#10b981', '#a7f3d0'],
   },
   {
-    id: 'minimal',
-    name: '日系極簡',
-    desc: '無印暖紙感、極細線條與低彩度',
-    swatches: ['#f7f6f2', '#57534e', '#d6d3d1'],
+    id: 'editorial',
+    name: '手帳紙感',
+    desc: '溫潤典藏暖紙、襯線字體與森林綠',
+    swatches: ['#FAF8F5', '#4A7C59', '#F3EFEA'],
   },
   {
-    id: 'pastel',
-    name: '柔和粉彩',
-    desc: '療癒薰衣草與蜜桃柔色大圓角',
-    swatches: ['#fdf4ff', '#a855f7', '#fbcfe8'],
+    id: 'contrast',
+    name: '高對比效率',
+    desc: '深曜石黑側欄、銳利純白格線與等寬數字',
+    swatches: ['#0F172A', '#10B981', '#ffffff'],
   },
 ];
 
@@ -83,6 +83,8 @@ export interface CalendarEvent {
   allDay: boolean;
   rrule: string | null; // RFC 5545 RRULE string
   exdates?: string[];   // 'yyyy-MM-dd' local date keys excluded from rrule
+  reminderMinutes?: number | null; // null/undefined = no reminder; 0, 10, 30, 60, 1440
+  sentReminders?: string[];        // 'yyyy-MM-dd' occurrence keys already pushed by scheduler
   createdBy: string;
   createdByName: string;
   createdAt: number;
@@ -138,6 +140,20 @@ export interface CalendarMemo {
   createdBy: string;
   createdByName: string;
   createdAt: number;
+}
+
+export const REMINDER_OPTIONS: Array<{ value: number | null; label: string }> = [
+  { value: null, label: '不提醒' },
+  { value: 0, label: '準時提醒' },
+  { value: 10, label: '10 分鐘前' },
+  { value: 30, label: '30 分鐘前' },
+  { value: 60, label: '1 小時前' },
+  { value: 1440, label: '1 天前' },
+];
+
+export function formatReminderLabel(minutes?: number | null): string | null {
+  if (minutes === null || minutes === undefined) return null;
+  return REMINDER_OPTIONS.find((o) => o.value === minutes)?.label ?? `${minutes} 分鐘前`;
 }
 
 export const PRESET_COLORS = [

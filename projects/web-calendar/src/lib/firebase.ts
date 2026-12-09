@@ -27,4 +27,6 @@ if (isFirebaseConfigured) {
   googleProvider = new GoogleAuthProvider();
 }
 
-export { app, auth, db, googleProvider };
+export const firebaseVapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY?.trim() || '';
+
+export { app, auth, db, googleProvider, firebaseConfig };
