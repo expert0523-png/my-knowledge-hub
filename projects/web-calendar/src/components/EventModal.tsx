@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { format } from 'date-fns';
 import { X } from 'lucide-react';
 import { buildRRuleString, parseRecurrencePreset } from '../lib/recurrence';
+import { TimePicker } from './TimePicker';
 import {
   REMINDER_OPTIONS,
   type CalendarEvent,
@@ -37,43 +38,6 @@ function toDateInput(d: Date): string {
 
 function toTimeInput(d: Date): string {
   return format(d, 'HH:mm');
-}
-
-const TIME_PRESETS_24H = Array.from({ length: 48 }, (_, i) => {
-  const h = String(Math.floor(i / 2)).padStart(2, '0');
-  const m = i % 2 === 0 ? '00' : '30';
-  return `${h}:${m}`;
-});
-
-/**
- * Parses flexible 24-hour inputs like "2000", "20:00", "930", "9:30", "8" into "HH:mm".
- */
-function normalize24hTime(raw: string): string | null {
-  const s = raw.trim().replace('：', ':');
-  if (!s) return null;
-
-  let h = -1;
-  let m = 0;
-
-  if (/^\d{1,2}:\d{1,2}$/.test(s)) {
-    const [hs, ms] = s.split(':');
-    h = Number(hs);
-    m = Number(ms);
-  } else if (/^\d{4}$/.test(s)) {
-    h = Number(s.slice(0, 2));
-    m = Number(s.slice(2, 4));
-  } else if (/^\d{3}$/.test(s)) {
-    h = Number(s.slice(0, 1));
-    m = Number(s.slice(1, 3));
-  } else if (/^\d{1,2}$/.test(s)) {
-    h = Number(s);
-    m = 0;
-  } else {
-    return null;
-  }
-
-  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 export function EventModal({
@@ -147,11 +111,8 @@ export function EventModal({
   };
 
   const updateSavedDuration = (sDate: string, sTime: string, eDate: string, eTime: string) => {
-    const sNorm = normalize24hTime(sTime);
-    const eNorm = normalize24hTime(eTime);
-    if (!sNorm || !eNorm) return;
-    const s = new Date(`${sDate}T${sNorm}:00`);
-    const e = new Date(`${eDate}T${eNorm}:00`);
+    const s = new Date(`${sDate}T${sTime}:00`);
+    const e = new Date(`${eDate}T${eTime}:00`);
     if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime()) && e > s) {
       durationMsRef.current = e.getTime() - s.getTime();
     }
@@ -160,32 +121,17 @@ export function EventModal({
   const handleStartDateChange = (nextStartDate: string) => {
     setStartDate(nextStartDate);
     if (!nextStartDate) return;
-    const sNorm = allDay ? '00:00' : (normalize24hTime(startTime) ?? '09:00');
-    syncEndFromStart(nextStartDate, sNorm);
+    syncEndFromStart(nextStartDate, allDay ? '00:00' : startTime);
   };
 
   const handleStartTimeChange = (nextStartTime: string) => {
     setStartTime(nextStartTime);
-    // Only auto-sync while typing if user selected a full "HH:mm" preset from dropdown
-    if (/^\d{2}:\d{2}$/.test(nextStartTime)) {
-      syncEndFromStart(startDate, nextStartTime);
-    }
+    syncEndFromStart(startDate, nextStartTime);
   };
 
-  const handleStartTimeBlur = () => {
-    const norm = normalize24hTime(startTime);
-    if (norm) {
-      setStartTime(norm);
-      syncEndFromStart(startDate, norm);
-    }
-  };
-
-  const handleEndTimeBlur = () => {
-    const norm = normalize24hTime(endTime);
-    if (norm) {
-      setEndTime(norm);
-      updateSavedDuration(startDate, startTime, endDate, norm);
-    }
+  const handleEndTimeChange = (nextEndTime: string) => {
+    setEndTime(nextEndTime);
+    updateSavedDuration(startDate, startTime, endDate, nextEndTime);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -193,14 +139,12 @@ export function EventModal({
     if (!title.trim()) return;
     setSaving(true);
     try {
-      const normStartTime = normalize24hTime(startTime) ?? '09:00';
-      const normEndTime = normalize24hTime(endTime) ?? '10:00';
       const start = allDay
         ? new Date(`${startDate}T00:00:00`)
-        : new Date(`${startDate}T${normStartTime}:00`);
+        : new Date(`${startDate}T${startTime}:00`);
       let end = allDay
         ? new Date(`${endDate}T23:59:59`)
-        : new Date(`${endDate}T${normEndTime}:00`);
+        : new Date(`${endDate}T${endTime}:00`);
       if (end < start) {
         end = new Date(start.getTime() + 60 * 60 * 1000);
       }
@@ -401,17 +345,10 @@ export function EventModal({
             />
           </label>
 
-          {/* Start / End (24h text+datalist so typing 1300 / 2000 always works accurately) */}
-          <datalist id="treecal-time-24h">
-            {TIME_PRESETS_24H.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
+          {/* Start / End (TimeTree-style 12h 30-min quick picker + fine-grained selector) */}
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
-                開始{!allDay && <span className="text-slate-400 font-normal ml-1">（24 小時制，可直接打 1300、2000）</span>}
-              </label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">開始</label>
               <div className="flex gap-2">
                 <input
                   type="date"
@@ -421,16 +358,10 @@ export function EventModal({
                   className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 {!allDay && (
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    list="treecal-time-24h"
-                    required
+                  <TimePicker
                     value={startTime}
-                    placeholder="HH:mm"
-                    onChange={(e) => handleStartTimeChange(e.target.value)}
-                    onBlur={handleStartTimeBlur}
-                    className="w-28 sm:w-32 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    onChange={handleStartTimeChange}
+                    ariaLabel="選擇開始時間"
                   />
                 )}
               </div>
@@ -451,16 +382,10 @@ export function EventModal({
                   className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 {!allDay && (
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    list="treecal-time-24h"
-                    required
+                  <TimePicker
                     value={endTime}
-                    placeholder="HH:mm"
-                    onChange={(e) => setEndTime(e.target.value)}
-                    onBlur={handleEndTimeBlur}
-                    className="w-28 sm:w-32 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    onChange={handleEndTimeChange}
+                    ariaLabel="選擇結束時間"
                   />
                 )}
               </div>
