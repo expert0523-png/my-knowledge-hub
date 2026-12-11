@@ -1,4 +1,12 @@
-import { useEffect, useState, type CSSProperties, type DragEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type TouchEvent,
+  type WheelEvent,
+} from 'react';
 import {
   addDays,
   differenceInCalendarDays,
@@ -29,6 +37,7 @@ interface CalendarViewsProps {
   onSelectDate: (date: Date) => void;
   onSelectInstance: (instance: EventInstance) => void;
   onQuickCreate: (date: Date) => void;
+  onNavigate: (dir: -1 | 1) => void;
   onMoveInstance: (
     instance: EventInstance,
     targetDay: Date,
@@ -105,6 +114,7 @@ export function CalendarViews({
   onSelectDate,
   onSelectInstance,
   onQuickCreate,
+  onNavigate,
   onMoveInstance,
   onDeleteInstance,
 }: CalendarViewsProps) {
@@ -112,6 +122,62 @@ export function CalendarViews({
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
   const [focusedInstanceId, setFocusedInstanceId] = useState<string | null>(null);
   const [expandedDay, setExpandedDay] = useState<Date | null>(null);
+
+  // Desktop mouse-wheel / trackpad month switching (with anti-inertia cooldown)
+  const wheelCooldownRef = useRef(0);
+  const wheelAccumRef = useRef(0);
+  const wheelResetTimerRef = useRef<number | null>(null);
+
+  // Mobile horizontal swipe month switching
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+
+  const handleMonthWheel = (e: WheelEvent<HTMLDivElement>) => {
+    // Only on desktop (lg: >= 1024px) where month grid fills viewport without page scroll
+    if (window.innerWidth < 1024) return;
+    if (expandedDay || e.ctrlKey || e.metaKey) return;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+
+    const now = Date.now();
+    if (now - wheelCooldownRef.current < 380) return;
+
+    wheelAccumRef.current += e.deltaY;
+    if (wheelResetTimerRef.current) window.clearTimeout(wheelResetTimerRef.current);
+    wheelResetTimerRef.current = window.setTimeout(() => {
+      wheelAccumRef.current = 0;
+    }, 160);
+
+    if (Math.abs(wheelAccumRef.current) >= 28) {
+      const dir: -1 | 1 = wheelAccumRef.current > 0 ? 1 : -1;
+      wheelCooldownRef.current = now;
+      wheelAccumRef.current = 0;
+      onNavigate(dir);
+    }
+  };
+
+  const handleMonthTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (expandedDay || e.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now() };
+  };
+
+  const handleMonthTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || expandedDay || e.changedTouches.length !== 1) return;
+
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    const dt = Date.now() - start.time;
+
+    // Trigger only on deliberate horizontal swipe so vertical scrolling is untouched
+    if (dt < 600 && Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      onNavigate(dx < 0 ? 1 : -1);
+    }
+  };
 
   useEffect(() => {
     if (!expandedDay) return;
@@ -196,7 +262,12 @@ export function CalendarViews({
 
         {/* Desktop: full-height month grid | Mobile: compact top grid + bottom TimeTree agenda */}
         <div className="flex-1 flex flex-col lg:block overflow-hidden">
-          <div className="cal-month-grid grid grid-cols-7 auto-rows-fr lg:h-full bg-slate-300 dark:bg-slate-700 gap-px shrink-0 lg:shrink">
+          <div
+            onWheel={handleMonthWheel}
+            onTouchStart={handleMonthTouchStart}
+            onTouchEnd={handleMonthTouchEnd}
+            className="cal-month-grid grid grid-cols-7 auto-rows-fr lg:h-full bg-slate-300 dark:bg-slate-700 gap-px shrink-0 lg:shrink"
+          >
             {days.map((day) => {
               const inMonth = isSameMonth(day, currentDate);
               const today = isToday(day);

@@ -1072,6 +1072,7 @@ export function App() {
             }}
             onSelectInstance={(inst) => setActiveInstance(inst)}
             onQuickCreate={(day) => openCreateModal(day)}
+            onNavigate={handleNavigate}
             onMoveInstance={async (inst, targetDay, targetHour, isCopy = false) => {
               const targetCalId = inst.event.calendarId;
               const updated = computeRescheduledEvent(
