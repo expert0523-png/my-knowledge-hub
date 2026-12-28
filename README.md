@@ -2,7 +2,7 @@
 
 歡迎！這裡用來系統化整理我的技術研究筆記、AI 工作流手冊、企業網路／機房維運 SOP，以及自建的實用網頁工具專案。
 
-> 目前收錄：**8 篇主題筆記**（`topics/`）｜**1 個自建專案**（`projects/`）
+> 目前收錄：**8 篇主題筆記**（`topics/`）｜**2 個自建專案**（`projects/`）
 
 ---
 
@@ -39,6 +39,7 @@
 
 | 專案名稱 | 技術棧 | 說明 |
 | :--- | :--- | :--- |
+| [🧭 MingHub 個人中控台 (PWA)](projects/ming-hub/) | React · TypeScript · Tailwind · Recharts · Firebase | 個人數位指揮中心（單一 Google 登入雙層權限隔離）：整合 **100% 滿血 TreeCal 共享行事曆**、**100% 滿血 VitalPulse 五大分頁健康監測（Garmin 自動同步）**、**Bento 總覽**與 **Antigravity 指令／Skill 快查表**，支援 Desktop／iPad／iPhone 16 Pro RWD 與 Demo 模式 |
 | [📅 TreeCal 響應式共享行事曆 (PWA)](projects/web-calendar/) | React · TypeScript · Tailwind · Firebase | 類 TimeTree 網頁版共享日曆：支援電腦／iPhone／iPad RWD、Google 登入即時同步、活動留言板、Keep 備忘清單、台灣人事總處補班／補假自動同步、農曆節氣、拖曳改期／`Ctrl` 複製、4 款主題＋深色模式、單頁橫向 A4 列印與 `.ics` 匯入匯出 |
 
 ---

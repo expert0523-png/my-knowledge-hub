@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Owner-only gate for private Command Center modules (VitalPulse, Skills, Prompts)
+    function isOwner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'expert0523@gmail.com';
+    }
+
+    function isCalendarMember(calendarId) {
+      return isSignedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/calendars/$(calendarId)).data.memberIds;
+    }
+
+    // ── TreeCal Shared Calendar Rules (100% compatible with treecal-ming-2026) ──
+    match /users/{userId}/fcmTokens/{tokenId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /invites/{inviteCode} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if isSignedIn()
+        && resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /calendars/{calendarId} {
+      allow read: if isSignedIn()
+        && request.auth.uid in resource.data.memberIds;
+
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid];
+
+      allow update: if isSignedIn() && (
+        request.auth.uid in resource.data.memberIds
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members', 'lastJoinCode']) &&
+          request.resource.data.lastJoinCode == resource.data.inviteCode &&
+          request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+          request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
+          request.auth.uid in request.resource.data.memberIds
+        )
+      );
+
+      allow delete: if isSignedIn() && resource.data.createdBy == request.auth.uid;
+
+      match /labels/{labelId} {
+        allow read, write: if isCalendarMember(calendarId);
+      }
+
+      match /memos/{memoId} {
+        allow read, write: if isCalendarMember(calendarId);
+      }
+
+      match /activities/{activityId} {
+        allow read, create, delete: if isCalendarMember(calendarId);
+      }
+
+      match /events/{eventId} {
+        allow read, write: if isCalendarMember(calendarId);
+
+        match /comments/{commentId} {
+          allow read, create: if isCalendarMember(calendarId);
+          allow delete: if isCalendarMember(calendarId) && resource.data.authorId == request.auth.uid;
+        }
+      }
+    }
+
+    // ── VitalPulse Health Monitoring Rules (Owner-Only) ──
+    match /garmin_daily/{dateId} {
+      allow read: if isOwner();
+      allow write: if isOwner() && dateId.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    match /user_checkins/{dateId} {
+      allow read: if isOwner();
+      allow write: if isOwner() && dateId.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    match /user_settings/{docId} {
+      allow read, write: if isOwner();
+    }
+
+    // ── Skill Board & Prompt Builder Rules (Owner-Only) ──
+    match /skills/{skillId} {
+      allow read, write: if isOwner();
+    }
+
+    match /personal_skills/{skillId} {
+      allow read, write: if isOwner();
+    }
+
+    match /prompt_templates/{templateId} {
+      allow read, write: if isOwner();
+    }
+
+    match /prompt_history/{historyId} {
+      allow read, write: if isOwner();
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

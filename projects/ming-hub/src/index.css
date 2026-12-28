@@ -1,0 +1,139 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    min-height: 100dvh;
+    font-family: 'Geist', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.safe-top {
+  padding-top: max(0.35rem, env(safe-area-inset-top, 0px));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
+}
+
+/* TreeCal event pill & festival animations */
+.event-soft-pill {
+  background-color: var(--ev-bg-light);
+  color: var(--ev-fg-light);
+  border-left: 3px solid var(--ev-accent);
+}
+
+.dark .event-soft-pill {
+  background-color: var(--ev-bg-dark);
+  color: #f1f5f9;
+  border-left: 3px solid var(--ev-accent);
+}
+
+@keyframes festival-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(-3deg) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) rotate(3deg) scale(1.06);
+  }
+}
+
+.festival-icon-anim {
+  animation: festival-float 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festival-icon-anim {
+    animation: none;
+  }
+}
+
+/* TreeCal 4 Themes Support */
+html[data-theme="glass"]:not(.dark) main .bg-white {
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+}
+
+html[data-theme="editorial"]:not(.dark) body,
+html[data-theme="editorial"]:not(.dark) main {
+  background-color: #faf8f5;
+  color: #1c1917;
+}
+
+html[data-theme="contrast"] .cal-month-grid .tabular-nums,
+html[data-theme="contrast"] time {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Crisp scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
+
+/* Single-page A4 landscape print for TreeCal */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 6mm;
+  }
+
+  html,
+  body,
+  #root,
+  main,
+  .h-\[100dvh\],
+  .overflow-hidden {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .festival-icon-anim {
+    animation: none !important;
+  }
+
+  .cal-month-grid {
+    height: 174mm !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .cal-month-grid > div {
+    min-height: 0 !important;
+    padding: 3px 4px !important;
+    overflow: hidden !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
