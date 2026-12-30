@@ -40,6 +40,20 @@ const SUB_TABS: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
   { id: 'digest', label: '週報與設定', icon: <FileText className="h-3.5 w-3.5" /> },
 ];
 
+function formatTaipeiSyncTime(iso?: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 16).replace('T', ' ');
+  return new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+}
+
 export const HealthView: React.FC<HealthViewProps> = ({
   garminDays,
   checkins,
@@ -53,6 +67,8 @@ export const HealthView: React.FC<HealthViewProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<TabId>('dashboard');
   const latestSync = settings.last_sync_at ?? garminDays[garminDays.length - 1]?.synced_at;
+  const latestSyncTw = formatTaipeiSyncTime(latestSync);
+  const syncHasError = settings.last_sync_status === 'error';
 
   return (
     <div className="h-full overflow-y-auto bg-[#0E1116] text-[#EDF2F7]">
@@ -79,12 +95,18 @@ export const HealthView: React.FC<HealthViewProps> = ({
             })}
           </div>
           <div className="flex items-center gap-2 text-[11px] text-[#94A3B8]">
-            <span className="inline-flex items-center gap-1 text-emerald-400">
-              <RefreshCw className="h-3 w-3" /> Garmin 自動同步（08:13 / 14:17 / 22:37）
+            <span
+              className={`inline-flex items-center gap-1 ${
+                syncHasError ? 'text-rose-400' : 'text-emerald-400'
+              }`}
+              title={settings.last_sync_summary || undefined}
+            >
+              <RefreshCw className="h-3 w-3" />
+              {syncHasError ? '上次同步異常' : 'Garmin 自動同步（08:13 / 14:17 / 22:37）'}
             </span>
-            {latestSync && (
-              <span className="hidden font-mono sm:inline">
-                · {latestSync.slice(0, 16).replace('T', ' ')}
+            {latestSyncTw && (
+              <span className="font-mono text-[#CBD5E1]">
+                · 台灣時間 {latestSyncTw}
               </span>
             )}
           </div>
