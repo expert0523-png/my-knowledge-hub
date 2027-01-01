@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
                         hasLocationPermission = hasLocationPermission,
                         onRequestPermission = { requestPermissionsNow() },
                         onNavigate = { currentScreen = it },
+                        onLaunchOfficePaper = { launchOfficePaper() },
                         onLaunchWifiman = { launchWifiman() },
                         onLaunchCamera = { launchCamera() },
                         onLaunchSettings = { startActivity(Intent(Settings.ACTION_SETTINGS)) },
@@ -139,6 +140,15 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.CAMERA
             )
         )
+    }
+
+    private fun launchOfficePaper() {
+        val intent = packageManager.getLaunchIntentForPackage("com.officepaper.a30")
+        if (intent != null) {
+            startActivity(intent)
+        } else {
+            Toast.makeText(this, "尚未安裝 OfficePaper A30", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun launchWifiman() {

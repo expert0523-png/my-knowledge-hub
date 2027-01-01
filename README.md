@@ -2,7 +2,7 @@
 
 歡迎！這裡用來系統化整理我的技術研究筆記、AI 工作流手冊、企業網路／機房維運 SOP，以及自建的實用網頁工具專案。
 
-> 目前收錄：**8 篇主題筆記**（`topics/`）｜**4 個自建專案**（`projects/` 與獨立 Repo）
+> 目前收錄：**8 篇主題筆記**（`topics/`）｜**5 個自建專案**（`projects/` 與獨立 Repo）
 
 ---
 
@@ -39,6 +39,7 @@
 
 | 專案名稱 | 技術棧 | 說明 |
 | :--- | :--- | :--- |
+| [📰 OfficePaper A30 辦公室類電子紙布告欄 (Android)](projects/a30-officepaper/) | Kotlin · Jetpack Compose · Android ICU Lunar · Yahoo Finance · Firestore | 專為 Samsung A30 直立式辦公桌支架打造的類電子紙資訊看板（支援與 `NETPULSE A30` 雙向一鍵切換）：內建 **AMOLED 暗黑墨水／Kindle 暖白電子紙日夜切換**、**台灣農曆**、**MingHub / TreeCal 行程與 Keep 便條同步**、**台股大盤／2330／0050 與 USD/JPY 低調行情板（3 分鐘靜默刷新）**、以及 **上班時段常亮與 AMOLED 防烙印像素微移** |
 | [📡 NETPULSE A30 類 Fluke 手持網路檢測儀 (Android)](projects/a30-netpulse/) | Kotlin · Jetpack Compose · Material 3 · Android SDK · ADB | 免 Root 將 Samsung Galaxy A30 改造成 AMOLED 深色電信青黑手持網路檢測儀（可設為預設 Home Launcher）：整合 **一鍵 AutoTest 健檢**、**指定 MAC / AP 尋源雷達（逼近音效＋震動＋流氓 AP 白名單）**、**平面圖 Wi-Fi 熱力圖（相簿/拍照匯入＋IDW 渲染＋PNG/HTML 報告匯出）**、**2.4G/5G 頻道干擾與漫遊紀錄**、**區網/Port 掃描**、**iperf3 內網壓測** 與 **USB-C RJ45 有線檢測** |
 | [🧭 MingHub 個人中控台 (PWA)](projects/ming-hub/) | React · TypeScript · Tailwind · Recharts · Firebase | 個人數位指揮中心（單一 Google 登入雙層權限隔離）：整合 **100% 滿血 TreeCal 共享行事曆**、**100% 滿血 VitalPulse 五大分頁健康監測（Garmin 自動同步）**、**Bento 總覽**與 **Antigravity 指令／Skill 快查表**，支援 Desktop／iPad／iPhone 16 Pro RWD 與 Demo 模式 |
 | [💓 VitalPulse / Garmin 健康監測與自動同步系統](https://github.com/expert0523-png/garmin_health) | Python · GitHub Actions · React · Recharts · Firebase | 零月費個人健康監控與 Garmin Personal API 每日 3 次離峰自動同步引擎（含 50KB 生理統計分析、過勞紅黃綠燈號、睡眠歸因實驗室、減脂代謝追蹤與每週健康週報，已整合為 MingHub 健康核心） |

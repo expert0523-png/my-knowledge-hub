@@ -48,6 +48,7 @@ fun LauncherScreen(
     hasLocationPermission: Boolean,
     onRequestPermission: () -> Unit,
     onNavigate: (AppScreen) -> Unit,
+    onLaunchOfficePaper: () -> Unit,
     onLaunchWifiman: () -> Unit,
     onLaunchCamera: () -> Unit,
     onLaunchSettings: () -> Unit,
@@ -379,9 +380,15 @@ fun LauncherScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                DockButton(
+                    label = "電子紙",
+                    icon = Icons.Default.Newspaper,
+                    onClick = onLaunchOfficePaper,
+                    modifier = Modifier.weight(1f)
+                )
                 DockButton(
                     label = "WiFiman",
                     icon = Icons.Default.WifiFind,
@@ -389,16 +396,16 @@ fun LauncherScreen(
                     modifier = Modifier.weight(1f)
                 )
                 DockButton(
-                    label = "現場拍照",
+                    label = "拍照",
                     icon = Icons.Default.PhotoCamera,
                     onClick = onLaunchCamera,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(0.9f)
                 )
                 DockButton(
-                    label = "系統設定",
+                    label = "設定",
                     icon = Icons.Default.Tune,
                     onClick = onLaunchSettings,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(0.9f)
                 )
             }
         }
